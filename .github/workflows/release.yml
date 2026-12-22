@@ -1,0 +1,41 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Check that the tag matches the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "$TAG" = "v$(node -p "require('./package.json').version")"
+      - name: Verify the committed package
+        run: |
+          python3 docs/verify.py
+          python3 docs/test_coverage.py
+      - name: Run the browser checks
+        env:
+          QA_REAL_BROWSER: '1'
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
+          node --test docs/test_engine.cjs
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cp dist/test-my-app.zip "test-my-app-$TAG.zip"
+          sha256sum "test-my-app-$TAG.zip" > "test-my-app-$TAG.zip.sha256"
+          gh release create "$TAG" "test-my-app-$TAG.zip" "test-my-app-$TAG.zip.sha256" --title "$TAG" --notes "See CHANGELOG.md for what changed in this version."

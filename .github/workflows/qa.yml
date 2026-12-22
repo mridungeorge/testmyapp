@@ -9,14 +9,22 @@ on:
       - 'docs/*.cjs'
       - 'docs/*.py'
       - 'dist/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'action.yml'
       - '.github/workflows/qa.yml'
+  pull_request:
+  schedule:
+    # Weekly, to catch drift in Playwright and the hosted runners.
+    - cron: '17 18 * * 0'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
+    name: Linux, Chromium (required)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -30,11 +38,64 @@ jobs:
           python3 docs/test_coverage.py -v
       - name: Prepare the isolated browser
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+          npm ci --ignore-scripts
           ./node_modules/.bin/playwright install --with-deps chromium
       - name: Run local application and Chromium checks
         env:
           QA_REAL_BROWSER: '1'
+          NODE_PATH: ${{ github.workspace }}/node_modules
         run: |
+          node scripts/run.cjs doctor
           node --test docs/test_engine.cjs
           node docs/demo.cjs "$RUNNER_TEMP/notes-browser" --browser
+  platforms:
+    # Not yet verified on these systems. A failure here is information and does not block a merge.
+    name: ${{ matrix.os }}, no browser (experimental)
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Ledger and runner checks without a browser
+        shell: bash
+        run: |
+          python docs/test_coverage.py -v
+          node --test docs/test_engine.cjs
+  engines:
+    # The runner is developed against Chromium. Firefox and WebKit runs show where behaviour differs.
+    name: ${{ matrix.engine }} (experimental)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Prepare the browser
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps "$ENGINE"
+      - name: Run the browser checks
+        env:
+          QA_REAL_BROWSER: '1'
+          QA_ENGINE: ${{ matrix.engine }}
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: node --test docs/test_engine.cjs

@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
+import hashlib
 import html
 import json
 import os
@@ -289,8 +290,89 @@ def read_ledger(doc):
     return verdict, rows, gaps, risks
 
 
-def report(doc):
+def verify_evidence(doc, rows, root):
+    """Split current passes into runner-verified, manually attested and unverified.
+
+    A verified pass names a runner checkpoint inside the evidence directory whose hash is in that
+    run's manifest and whose build, case ID, state and run ID agree with the ledger."""
+    base = root.resolve() if root else None
+    manifests, unverified, attested = {}, [], []
+
+    def inside(text):
+        if not base or not isinstance(text, str) or not text.strip():
+            return None
+        named = Path(text)
+        for candidate in ([named] if named.is_absolute() else [Path.cwd() / named, base / named]):
+            try:
+                real = candidate.resolve()
+                if not candidate.is_symlink() and real.is_file() and real.is_relative_to(base):
+                    return real
+            except (OSError, ValueError):
+                continue
+        return None
+
+    def hashed(path):
+        folder = path.parent
+        if folder not in manifests:
+            try:
+                listed = json.loads((folder / "manifest.json").read_text(encoding="utf-8")).get("files", {})
+                manifests[folder] = listed if isinstance(listed, dict) else {}
+            except (OSError, ValueError, AttributeError):
+                manifests[folder] = {}
+        try:
+            return manifests[folder].get(path.name) == hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            return False
+
+    for case, state, run, _ in rows:
+        if state != "pass":
+            continue
+        if str(run.get("method", "")).strip().lower().startswith("manual") and present(run, "reviewer"):
+            attested.append(case["id"])
+            continue
+        ok = False
+        point = inside(run.get("evidence"))
+        if point and point.name == case["id"] + ".result.json" and hashed(point):
+            try:
+                record = json.loads(point.read_text(encoding="utf-8"))
+                summary = point.parent / "results.json"
+                batch = json.loads(summary.read_text(encoding="utf-8"))
+                ok = (hashed(summary) and record.get("id") == case["id"] and record.get("state") == "pass"
+                      and batch.get("build") == doc["build"] and present(batch, "run")
+                      and run.get("run_id") == batch["run"] + "-" + case["id"])
+            except (OSError, ValueError, AttributeError):
+                ok = False
+            if ok and case["mode"] in ("web", "native"):
+                image = inside(run.get("surface_evidence"))
+                try:
+                    ok = bool(image and hashed(image) and image.stat().st_size >= 512
+                              and image.read_bytes()[:8] == bytes.fromhex("89504e470d0a1a0a"))
+                except OSError:
+                    ok = False
+        if not ok:
+            unverified.append(case["id"])
+    return unverified, attested
+
+
+def report(doc, evidence=None, strict=False):
     verdict, rows, gaps, risks = read_ledger(doc)
+    proof = ""
+    if strict or evidence:
+        unverified, attested = verify_evidence(doc, rows, evidence)
+        passed = sum(s == "pass" for c, s, r, p in rows)
+        proof = (f"Evidence · {passed - len(unverified) - len(attested)} runner-verified · "
+                 f"{len(attested)} manually attested · {len(unverified)} unverified")
+        if unverified:
+            hint = ("Run the case through the runner and check with --evidence RUN_DIR, "
+                    "or record a manual attestation with method and reviewer")
+            rows = [(c, "blocked", dict(r, next=hint), p) if c["id"] in unverified else (c, s, r, p) for c, s, r, p in rows]
+            shown = ", ".join(unverified[:8]) + (" and more" if len(unverified) > 8 else "")
+            gaps.append(f"{len(unverified)} recorded passes have no verifiable runner evidence · {shown}")
+            if verdict != "HOLD":
+                verdict = "INCOMPLETE"
+        elif attested and verdict.startswith("PASS"):
+            verdict = "REVIEW"
+            gaps.append(f"{len(attested)} passes rest on manual attestation. A named reviewer must accept them")
     counts = Counter(s for c,s,r,p in rows)
     ran = sum(counts[k] for k in ("pass","fail","flaky"))
     out = ["# QA decision · " + verdict, "", clean(doc["scope"]), "",
@@ -334,6 +416,8 @@ def report(doc):
                 if event.get(field):
                     out.append("  - " + field.replace("_"," ").capitalize() + " · " + clean(event[field]))
         out.append("")
+    if proof:
+        out += [proof, ""]
     out.append("This checks recorded outcomes only. Verify evidence, missing surfaces and exclusions independently.")
     return "\n".join(out), 0 if verdict.startswith("PASS") else 1
 
@@ -346,8 +430,8 @@ def reconcile(doc, results, directory):
     index = {c["id"]: c for c in doc["cases"]}
     require(present(results, "run") and isinstance(results["results"], list) and results["results"],
             "Missing runner records")
-    modes = {"web": {"web"}, "appium": {"native"}, "maestro": {"native"},
-             "chat": {"api", "suite"}, "api": {"api", "suite"}}
+    modes = {"web": {"web"}, "appium": {"native"}, "maestro": {"native"}, "electron": {"native"},
+             "chat": {"api", "suite"}, "api": {"api", "suite"}, "security": {"api", "suite", "review"}}
     seen = set()
     for r in results["results"]:
         key = r["id"]
@@ -357,7 +441,9 @@ def reconcile(doc, results, directory):
         case = index[key]
         require(present(case, "expected"), "Set independent expectations before running")
         state, driver = r["state"], r["driver"]
-        require(state in ("pass", "fail", "blocked") and present(r,"observed"), "Discovery cannot be imported")
+        require(state in ("pass", "fail", "blocked", "unverified") and present(r,"observed"), "Discovery cannot be imported")
+        proof_missing = state == "unverified"
+        state = "blocked" if proof_missing else state
         require((driver == "computer" and state == "blocked") or case["mode"] in modes.get(driver, set()),
                 "Driver cannot cover this mode")
         checkpoint = directory / (key + ".result.json")
@@ -367,11 +453,12 @@ def reconcile(doc, results, directory):
         attempt = dict(build=doc["build"], state=state, run_id=run_id, observed=r["observed"],
                        evidence=str(checkpoint), method="Local runner " + driver)
         if state == "blocked":
-            attempt["next"] = "Resolve the named prerequisite and collect new evidence"
+            attempt["next"] = ("Add an independent readback for the saved result and rerun" if proof_missing
+                               else "Resolve the named prerequisite and collect new evidence")
         elif state == "fail":
             attempt.update(priority="P1", next="Triage impact, reproduce independently and add a regression test")
         else:
-            if driver in ("web","appium","maestro"):
+            if driver in ("web","appium","maestro","electron"):
                 attempt.update(driver=driver, interaction="automated")
                 for name in r["attachments"]:
                     require(Path(name).name == name, "Invalid evidence path")
@@ -398,9 +485,12 @@ def main():
     ap.add_argument("ledger", type=Path)
     ap.add_argument("--results", type=Path, help="Execution results.json for reconcile")
     ap.add_argument("--full", action="store_true", help="Reject focused ledgers for app-wide decisions")
+    ap.add_argument("--evidence", type=Path, help="Directory holding runner output. Passes are verified against its manifests")
     args = ap.parse_args()
     if (args.action == "reconcile") != bool(args.results):
         ap.error("Use reconcile cases.json --results RUN/results.json")
+    if args.evidence and (args.action != "check" or not args.evidence.is_dir()):
+        ap.error("--evidence applies to check and needs an existing directory")
     if args.full and args.action != "check":
         ap.error("--full applies only to check. To start an application review use plan product.json")
     try:
@@ -419,12 +509,13 @@ def main():
             return 0
         if args.action == "plan":
             require(isinstance(doc, dict) and "cases" not in doc, "Use the original product map, not a populated ledger")
+            require(not doc.get("draft") and "TODO" not in json.dumps(doc), "This map is a draft. Fill every TODO and remove the draft flag")
             print(json.dumps(full_plan(doc), indent=2, ensure_ascii=False))
             return 0
         if args.full:
             require(isinstance(doc, dict) and doc.get("profile") == "full",
                     "Full app review requires the plan generated from a product map")
-        md, status = report(doc)
+        md, status = report(doc, args.evidence, args.full)
         print(md)
         return status
     except (ValueError, OSError, TypeError, KeyError, AttributeError) as e:

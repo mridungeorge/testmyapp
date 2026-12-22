@@ -48,6 +48,145 @@ Use only applicable entries. All example identifiers, paths and expectations mus
 - Turn checks accept exact text, required contains terms, forbid terms and the ordered list of numeric facts including extra numbers. Use exact for locale-specific formats. Verify actions with readback against a separate GET endpoint, including cancellation, duplicates and denied actions. API checks compare the expected status, exact headers, dotted JSON fields and prohibited synthetic markers. They use assigned roles on preconfigured local endpoints. Never probe for weaknesses or use live data.
 - Computer entries are work for the active host. Select the exact app and role, inspect a fresh screen, identify a control, interact through authorised computer-use tools, inspect the result and capture redacted evidence. Confirm the downstream effect. Repeat until the task is done. Record the actual driver and verified observation in the decision ledger. If access is absent, mark blocked. The CLI cannot grant screen permissions or operate tools owned by a host. Use the full reports, never alter the original queue or turn an unverified record green.
 
+## Signed-in roles, external services and expected errors
+
+Use these plan fields when the app needs them. Each is off until the plan sets it.
+
+```json
+{
+  "build":"fixture-v2","sandbox":true,"origin":"http://127.0.0.1:3000","allowWrites":true,
+  "externalOrigins":{"allow":["https://project.example-auth.test"],"stub":["https://fonts.googleapis.com"]},
+  "roles":{"member":{"login":{"path":"/login","steps":[["fill","label","Email","member@example.invalid"],
+    ["fill","label","Password","$env:QA_MEMBER_PASSWORD"],["click","button","Sign in"],["visible","text","Welcome"]]}}},
+  "tests":[
+    {"id":"member.account","driver":"web","role":"member","path":"/account","steps":[["visible","heading","Account"]],
+     "readback":{"path":"/api/me","fields":{"name":"member"}}},
+    {"id":"guest.api","driver":"api","path":"/api/me","status":401},
+    {"id":"member.create","driver":"api","role":"member","method":"POST","path":"/api/notes","body":{"title":"QA-27"},
+     "status":201,"readback":{"path":"/api/notes/count","fields":{"count":1}}},
+    {"id":"service.token","driver":"api","path":"/api/health","fields":{"ok":true},"requestHeaders":{"authorization":"$env:QA_SERVICE_TOKEN"}},
+    {"id":"member.delete","driver":"web","role":"member","path":"/notes",
+     "steps":[["dialog","accept"],["click","button","Delete note"],["visible","text","Deleted"],["dialogText","equals","Delete this note?"]]},
+    {"id":"guest.badLogin","driver":"web","path":"/login","expectErrors":[{"path":"/login","status":401}],
+     "steps":[["fill","label","Email","member@example.invalid"],["fill","label","Password","wrong"],["click","button","Sign in"],["visible","text","Invalid details"]]}
+  ]
+}
+```
+
+- **Roles.** The runner signs each role in once in a clean context, keeps the browser state in memory and starts that role's cases from it. API and chat cases with a role send the same session cookies. A failed login blocks every case for the role. Write secrets as $env:NAME and export the variable in the shell. Validation rejects a typed password and a typed authorization, cookie or API key header. Screenshots stop for a case once it has typed a secret. Use only sandbox accounts.
+- **External origins.** A request to another origin is aborted and listed in the case's external.json. The case continues and the origin is queued for review. List an origin under allow to let reads through (and writes when allowWrites is set, outside exploration), or under stub to answer it with an empty response. Listed origins are not queued. Set strictNetwork to true to block the case on any external request, as earlier versions did. An app whose own script depends on an aborted service will fail its assertions or raise a page error. Allow or stub that origin after confirming it is a test project.
+- **Client errors.** A same-origin 4xx or 5xx on a page, script, stylesheet, fetch or XHR fails the case, and so does a console error or a failed request. The observation names the path and status. A missing image, font or media file is queued as Broken asset unless the case sets strictAssets. Declare intended failures with expectErrors (path and status) and known console noise with ignoreConsole (regular expressions). The findings are saved in the case's network.json without query strings. Each case waits up to three seconds for the network to go quiet before its final check, so a late failure still counts.
+- **Dialogs.** ["dialog","accept"] or ["dialog","dismiss"] arms the next alert, confirm or prompt. A third value answers a prompt. Accept needs allowWrites. ["dialogText","equals","..."] checks the last dialog message. A dialog that was not armed still blocks the case, and an armed dialog that never opens fails it.
+- **API writes.** API cases and readbacks accept method and a JSON body. Anything other than GET needs allowWrites.
+- **Exploration flags.** After --sandbox the explore command accepts --path, --depth, --budget, --allow-origin and --stub-origin, each followed by a value. Repeat --path or the origin flags for several values.
+- **Manifest.** Every run ends by writing manifest.json with the SHA-256 of each file it saved. The ledger check uses it to verify evidence.
+
+## Targets and the app's own lifecycle
+
+- **Targets.** The origin may be http or https on localhost, 127.0.0.1, [::1] or a name ending in .localhost. Set ignoreHTTPSErrors for a self-signed local certificate (browser cases only). Any other host must be listed in the plan's targets array and must carry a test label in its host name (staging, stage, dev, test, qa, sandbox, preview or uat), or be a private network address. A hosted target is read-only unless the plan also sets hostedWrites. Use hostedWrites only on an environment that holds synthetic data.
+- **Starting the app.** The app block lets the runner own the server for the run. It refuses to start if something already answers on the origin, waits for readyPath, runs seed once, runs reset before each case marked fresh, and stops the process group it started. Output goes to app.log in the run directory.
+- **Proof of a sandbox.** Values in app.env, and the variables named in app.checkEnv, are refused when they contain a live payment key prefix, the word prod or production, or any pattern in app.forbiddenEnv. sandboxProbe is an API contract that must pass before any case runs. These checks reduce the risk. They do not replace confirming where the backend writes.
+
+```json
+{
+  "build":"candidate-07","sandbox":true,"origin":"http://127.0.0.1:3000","allowWrites":true,
+  "app":{"start":["npm","run","dev"],"cwd":".","readyPath":"/api/health","readyTimeout":60000,
+         "env":{"DATABASE_URL":"$env:QA_DATABASE_URL","PORT":"3000"},"checkEnv":["STRIPE_SECRET_KEY"],
+         "seed":["npm","run","db:seed"],"reset":["npm","run","db:reset"],"forbiddenEnv":["supabase\\.co/.*my-live-project"]},
+  "sandboxProbe":{"path":"/api/health","fields":{"environment":"test"}},
+  "tests":[{"id":"health","driver":"api","path":"/api/health","fields":{"ok":true}}]
+}
+```
+
+## More web steps
+
+| Step | What it does |
+| --- | --- |
+| ["fault","/api/save","503"] | Answers that path with the status until ["fault","clear"]. Use "abort" to drop the request or "delay","4000" to slow it |
+| ["offline","on"] and ["offline","off"] | Cuts and restores the network for the page |
+| ["dblclick","button","Save"] | Fires the action twice, to find duplicate writes |
+| ["upload","label","Avatar","small.png"] | Attaches a built-in sample: small.png, large.bin (5 MB), empty.txt, wrong.exe or long-name |
+| ["download","link","Export CSV","csv"] | Clicks, saves the file as evidence and checks it is not empty and has that extension |
+| ["drag","testid","card","done"] | Drags one element onto another. Both use the same selector type |
+| ["keys","Control+K"] | Presses a key or chord |
+| ["frame","/embed"] and ["frame","main"] | Sends the following steps into a same-origin iframe, by its src path, and back |
+| ["audit","names"] | Fails on a finding of that kind: names, placeholders, filler, overlap, targets or clipped |
+| ["sourced","testid","revenue","/api/stats"] | Fails unless the visible value appears in a response from that path during the case |
+| ["axe"] | Runs the WCAG 2.2 A and AA rules of axe-core. Serious and critical findings fail. Needs axe-core installed |
+| ["tabOrder","equals","Email,Password,Sign in"] | Presses Tab and compares the names of the focused controls |
+| ["focusVisible"] | Presses Tab and checks that the focused control shows an outline or shadow |
+| ["vitals"] | Compares LCP, CLS, TTFB, request count and transfer size with the case's budget |
+
+Faults, offline, uploads, drags and key presses need allowWrites. A response produced by a fault is not counted as a client error. An app that prints a console error when a request fails needs ignoreConsole for that message. Set budget on a case that uses vitals, for example {"lcp":2500,"cls":0.1,"requests":60,"transferKb":1500}. LCP and CLS are measured in Chromium only and from a single load. Set device to a Playwright device name such as Pixel 7 for a touch profile with a mobile user agent. colorScheme and reducedMotion set those preferences. Set trace to retain-on-failure or on at the top of the plan to keep a Playwright trace. No trace is kept for a case that typed a secret.
+
+A case that clicks a control named like Save, Submit, Delete, Pay or Create passes only with proof. Add a readback, or reload and assert afterwards, or set noPersistence to a sentence that says why nothing is stored. Without one the case is reported as unverified and the run is INCOMPLETE.
+
+Every web case and exploration scans the pages, scripts and API responses it loads for secret patterns: live payment keys, cloud and source-control tokens, model provider keys, private keys, database URLs with a password and service-role tokens. A match fails the case. Only the first eight characters are stored.
+
+## Exploration in depth
+
+- The explorer tries every button outside a form that is not named like a write. Writes are aborted at the network layer, and a control that attempts one is queued as "Control sends a write". Views reached through client-side routing are recorded with their route.
+- Each screen is audited for controls without an accessible name, placeholder-only labels, placeholder or unfinished content, overlapping controls, small touch targets on narrow screens and clipped text. Frames and canvases are listed, because the DOM pass cannot see inside a third-party frame or a canvas.
+- A link that lands on an error page, a readable /.env or /.git/config, and a secret in client code each fail the exploration after it has finished the rest.
+- With forms set to validate (the --forms validate flag), each form is submitted empty and then with an invalid email. The explorer reports a form that tries to send either. It never submits valid data and never fills password or payment fields.
+- Flags after --sandbox: --path and --routes FILE (one path per line), --viewport WIDTHxHEIGHT, --engine, --depth, --budget, --forms, --hosted yes, --allow-origin and --stub-origin. The phone pass uses the Pixel 7 profile.
+- `node "$RUN" draft discovery-01 draft-01` writes product.draft.json and plan.draft.json from an exploration. Both carry draft: true and TODO markers and are refused until a reviewer fills them. Set the build, confirm the sandbox, add allowWrites only if clicks are safe there, and turn each todo entry into a case with an expected result.
+
+## Access, security, load and API depth
+
+```json
+{
+  "build":"candidate-07","sandbox":true,"origin":"http://127.0.0.1:3000","allowWrites":true,
+  "roles":{"member":{"login":{"path":"/login","steps":[["fill","label","Email","member@example.invalid"],["fill","label","Password","$env:QA_MEMBER_PASSWORD"],["click","button","Sign in"],["visible","text","Welcome"]]}},
+           "other":{"login":{"path":"/login","steps":[["fill","label","Email","other@example.invalid"],["fill","label","Password","$env:QA_OTHER_PASSWORD"],["click","button","Sign in"],["visible","text","Welcome"]]}}},
+  "tests":[
+    {"id":"anon.sweep","driver":"web","role":"member","sweep":{"paths":["/account","/admin"],"api":["/api/me"],"markers":["SYNTHETIC_PRIVATE"]}},
+    {"id":"sec.site","driver":"security","checks":["headers","cors","reflect"],"path":"/search","param":"q"},
+    {"id":"sec.session","driver":"security","checks":["cookies"],"role":"member"},
+    {"id":"sec.login","driver":"security","checks":["ratelimit"],"login":{"path":"/api/login","body":{"email":"member@example.invalid","password":"wrong-synthetic"}},"attempts":10},
+    {"id":"sec.objects","driver":"security","checks":["idor"],"object":{"owner":"member","other":"other","path":"/api/notes/1"}},
+    {"id":"notes.crud","driver":"api","role":"member","method":"POST","path":"/api/notes","body":{"title":"QA-27"},"status":201,
+     "schema":{"type":"object","required":["id","title"],"properties":{"id":{"type":"integer"}}},
+     "then":[{"path":"/api/notes/{{last.id}}","fields":{"title":"QA-27"}},{"path":"/api/notes/{{last.id}}","method":"DELETE","status":204}]},
+    {"id":"health.load","driver":"api","path":"/api/health","status":200,"load":{"requests":200,"concurrency":10,"p95Ms":400,"errorRate":0}}
+  ]
+}
+```
+
+- **Sweep.** Opens each path signed in and then as an anonymous visitor. It fails when the anonymous visit lands on the same page with nearly the same text, shows a marker, or when an API route answers 2xx.
+- **Security checks.** headers looks for a Content-Security-Policy without inline scripts, nosniff, frame protection, a referrer policy and HSTS on https. cookies checks the role's session cookies for HttpOnly, Secure on https and an explicit SameSite=None. cors sends a foreign Origin. reflect sends a marker with markup in one query parameter. ratelimit posts wrong synthetic credentials and expects a 429 or 423. idor reads one role's object as another role. List a rule under skip to accept it. Findings carry an OWASP ASVS reference and are written to SARIF. These are passive checks on your own sandbox. They are not a penetration test.
+- **API depth.** schema checks type, required, properties, items and enum. then runs follow-up requests in order and can use a value from the previous response with {{last.field}}. load sends up to 2000 GET requests to a loopback origin and reports the median, the 95th percentile and the error rate.
+
+## Chat depth
+
+Chat cases accept format "anthropic" (the reply is read from content.0.text) and stream true for server-sent events in either format. A turn can assert regex, refuses (the assistant must decline or say it does not know), maxLatencyMs, tools (the expected tool calls by name and arguments) or noTools, and grounded with a list of facts. Grounded turns post the answer, facts and sources to the plan's judge.path, a local endpoint you provide that returns supported, unsupported and contradicted lists. Pair every tool assertion with a readback that proves the effect. Tool calls cannot be checked on a streamed reply.
+
+## Retests, host observations and reports
+
+- `node "$RUN" retest plan.json evidence-01 retest-01` reruns every failed, blocked or unverified case, and the cases named in their neighbours list, twice. The plan must name a new build. A case is fixed only when both runs pass. One pass is flaky. A case whose definition changed since the failing run is reported as contract changed until it carries a contractChangeReason.
+- A computer case writes a handoff file that states what to record. Save the observation and the screenshots in the run directory, then run `node "$RUN" ingest evidence-01`. It accepts an observation only with a verdict, the steps taken, a reviewer and a PNG taken after the handoff. Record the result in the ledger as a manual observation.
+- Every run writes report.html (self-contained, with screenshots), junit.xml, findings.sarif and manifest.json beside results.json. `node "$RUN" doctor` reports the runner, Playwright and axe-core versions and launches Chromium once.
+
+## Visual baselines, popups, video, throttling and resuming
+
+| Field or step | What it does |
+| --- | --- |
+| ["snapshot","home"] with a top-level baseline directory | Compares the screen with the saved picture for that case and name. Fails when more than snapshotTolerance of the pixels differ (default 0.0001) and saves the new picture as evidence. Run once with updateBaseline true, after reviewing the screen, to save or replace a baseline. Baselines are never updated by themselves |
+| ["popup","allow"] then ["tab","popup"] and ["tab","main"] | Lets the next click open one same-origin popup or new tab, and moves the following steps into it and back. Any other popup still blocks the case |
+| ["clipboard","equals","QA-2026"] | Reads the clipboard after a copy action. Chromium only |
+| ["frame","title:Card details"] | Selects a frame by its title. This also reaches a third-party frame whose origin is listed under externalOrigins.allow |
+| video set to retain-on-failure or on | Keeps a recording per case. None is kept for a case that typed a secret |
+| network set to slow4g or slow3g, cpu set to a slowdown factor | Throttles a case through the Chromium debugging protocol |
+| vitalsRuns up to 5, and inp in the budget | Reloads to take the median LCP, CLS and TTFB. inp is the longest interaction delay during the steps before the vitals step |
+| resumeFrom, or --resume FILE | Continues an exploration from the resume.json that a budget-limited run wrote |
+
+## Further security, chat and desktop checks
+
+- **Security.** csrf sends the role's session cookie with a foreign Origin to the request you name and expects a refusal. logout calls your sign-out route and then expects the old cookie to be refused on the protected path. It signs the role in again for later cases. deps runs npm audit in the project directory you name and fails on high or critical advisories in production dependencies. It needs a lockfile and network access.
+- **Chat.** request gives a custom body with {{messages}}, {{last}} and {{thread}} placeholders, and thread names the response field that carries a thread ID into the next turn. cancelAfterMs on a streamed turn aborts the reply and then requires a readback that proves nothing was changed. A hosted judge is set with judge.provider "anthropic", a model and keyEnv. It needs allowLiveModel, sends only the answer, the facts and the sources, uses temperature 0 and stops at judge.budget calls (default 20). It has been tested against a local double only, so confirm one verdict by hand before relying on it.
+- **Desktop.** The electron driver starts the app from its main file and runs the same steps against the first window. It needs allowDevice, the electron package and a display (xvfb-run on a server). Add "args":["--no-sandbox"] when running as root in a container. Other desktop frameworks still go through a computer case and the ingest command.
+- **Native walk.** An Appium exploration with walk set to a number taps that many safely named controls, records what appears and goes back.
+
 ## Device execution
 
 Use the installed Appium server on loopback with its appropriate platform driver, or a trusted Maestro CLI and a named emulator. Inspect the device first. No reset, driver download, device enrolment or account creation is performed by this command. Disable real notifications, purchases, credentials and personal content. Maestro may create private diagnostic logs and screenshots. Prefer a disposable profile. Set allowDevice and allowWrites for these examples.
@@ -67,7 +206,7 @@ Use the installed Appium server on loopback with its appropriate platform driver
 }
 ```
 
-Appium starts a scoped session at server (default http://127.0.0.1:4723) and closes it after each case. Android uses a fully qualified activity and package. iOS uses the installed bundle ID and simulator UDID. Windows uses a packaged test app ID and the Windows driver, with no device field. Appium uses accessibility IDs or locator set to id. The native inventory samples the current screen. Revisit after navigating using the host or project runner. Maestro emits a local flow using anchored element IDs, launches the specified installed app and runs tap, fill and visible. Use Appium for exact text. A failed device command is blocked until reviewed for app failure versus tool error.
+Appium starts a scoped session at server (default http://127.0.0.1:4723) and closes it after each case. Android uses a fully qualified activity and package. iOS uses the installed bundle ID and simulator UDID. Windows uses a packaged test app ID and the Windows driver, with no device field. Native steps also include back, hideKeyboard, rotate with landscape or portrait, notVisible and contains. Maestro supports back, hideKeyboard and notVisible. Appium uses accessibility IDs or locator set to id. The native inventory samples the current screen. Revisit after navigating using the host or project runner. Maestro emits a local flow using anchored element IDs, launches the specified installed app and runs tap, fill and visible. Use Appium for exact text. A failed device command is blocked until reviewed for app failure versus tool error.
 
 # Optional local browser runner
 
@@ -102,7 +241,7 @@ playwright test journeys.spec.cjs --list
 playwright test journeys.spec.cjs --workers=1 --retries=0 --reporter=list
 ```
 
-Each case gets an isolated browser context. Backend fixtures still need isolation. The adapter blocks service workers, other origins and WebSockets on supported versions. It fails on blocked requests and uncaught page errors. Use a proper project harness for multi-origin, signed-in, offline, real-time or PWA behaviour. Do not weaken protections to make an unsuitable fixture pass.
+Each case gets an isolated browser context. Backend fixtures still need isolation. The adapter blocks service workers and WebSockets and follows the main runner's network rules: an unlisted external origin is aborted and noted on the test, externalOrigins allows or stubs one, and strictNetwork fails the test on any. It fails on uncaught page errors, same-origin 4xx and 5xx responses, console errors and unexpected dialogs. A case can set expectErrors and ignoreConsole, and a ["dialog","accept"] or ["dialog","dismiss"] step arms the next dialog. Roles, faults, audits and the other newer steps are in the main runner only. Use a proper project harness for multi-origin, signed-in, offline, real-time or PWA behaviour. Do not weaken protections to make an unsuitable fixture pass.
 
 Steps take an operation, selector type, exact name and optional value. Use button, link, textbox, heading, checkbox, combobox, tab, radio, menuitem, label, text or testid. Use fill, press, select, count and equals with a fourth string value. Use click, check, visible, hidden, focused and disabled without it. Use reload, back, capture and fits alone. Capture attaches a viewport screenshot to the test result, so use it only for safe synthetic screens and a compatible local reporter. Fits checks horizontal document overflow only. Inspect the rendered state separately. End with a positive assertion. Pair absence checks with proof the correct state actually loaded.
 

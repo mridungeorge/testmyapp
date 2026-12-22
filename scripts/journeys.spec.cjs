@@ -20,6 +20,10 @@ function validate(plan) {
     for (const s of c.steps) {
       assert(Array.isArray(s) && s.every(v => typeof v === 'string'), c.id + ' invalid step')
       const [op, by, name, value] = s
+      if (op === 'dialog') {
+        assert(s.length === 2 && ['accept','dismiss'].includes(by), c.id + ' dialog takes accept or dismiss')
+        continue
+      }
       if (['reload','back','fits','capture','inventory'].includes(op)) {
         assert(s.length === 1, c.id + ' invalid step size')
         continue
@@ -107,21 +111,47 @@ for (const c of plan.cases) {
     await page.setViewportSize({width:c.width,height:c.height})
     let blocked = 0
     let errors = 0
+    const faults = [], outside = new Set(), armed = []
+    const ext = plan.externalOrigins || {}
     page.on('pageerror', () => errors++)
+    // Same rules as the main runner: unlisted external origins are aborted and reported, and block only in strict mode.
     await context.route('**/*', route => {
-      if (new URL(route.request().url()).origin === plan.origin) return route.continue()
-      blocked++
+      const req = route.request(), url = new URL(req.url())
+      if (url.origin === plan.origin || !['http:','https:'].includes(url.protocol)) return route.continue()
+      if (plan.strictNetwork) blocked++
+      else if ((ext.allow || []).includes(url.origin)) return route.continue()
+      else if ((ext.stub || []).includes(url.origin)) return route.fulfill({status:['script','stylesheet'].includes(req.resourceType()) ? 200 : 204, body:''})
+      else outside.add(url.origin)
       return route.abort()
     })
     if (context.routeWebSocket) await context.routeWebSocket('**/*', ws => { blocked++; ws.close() })
+    const expected = (c.expectErrors || [])
+    page.on('response', r => {
+      const url = new URL(r.url()), status = r.status()
+      if (url.origin !== plan.origin || status < 400 || expected.some(e => e.path === url.pathname && e.status === status)) return
+      if (status >= 500 || ['document','script','stylesheet','fetch','xhr'].includes(r.request().resourceType())) faults.push('HTTP '+status+' on '+url.pathname)
+    })
+    page.on('console', m => {
+      if (m.type() === 'error' && !/^Failed to load resource/.test(m.text()) && !(c.ignoreConsole || []).some(p => new RegExp(p).test(m.text()))) faults.push('Console error on the page')
+    })
+    page.on('dialog', d => {
+      const next = armed.shift()
+      if (!next) { blocked++; return d.dismiss().catch(() => {}) }
+      return (next === 'accept' ? d.accept() : d.dismiss()).catch(() => {})
+    })
     const response = await page.goto(new URL(c.path,plan.origin).href)
     expect(response && response.ok()).toBeTruthy()
     expect(new URL(page.url()).origin).toBe(plan.origin)
     for (const [index,s] of c.steps.entries()) {
+      if (s[0] === 'dialog') { armed.push(s[1]); continue }
       await test.step(String(index+1) + ' ' + s[0], () => step(page,s,info,index+1))
       expect(new URL(page.url()).origin).toBe(plan.origin)
     }
-    expect(blocked, 'External request or websocket blocked. Review isolated fixture.').toBe(0)
+    await page.waitForLoadState('networkidle', {timeout:3000}).catch(() => {})
+    if (outside.size) info.annotations.push({type:'external origins aborted', description:[...outside].join(', ')})
+    expect(blocked, 'Blocked request, websocket or unexpected dialog. Review the fixture.').toBe(0)
     expect(errors, 'Uncaught page errors observed').toBe(0)
+    expect(faults, 'Client errors observed').toEqual([])
+    expect(armed, 'An expected dialog did not appear').toEqual([])
   })
 }

@@ -1,6 +1,6 @@
 {
   "scope": "Local release files and ledger CLI",
-  "build": "929d20921cbb3d9b",
+  "build": "a35dcd6dedb403b6",
   "targets": [
     "cli"
   ],
@@ -37,9 +37,9 @@
       "expected": "Safe paths, no duplicates or CRC errors",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q01",
-          "observed": "14 unique files, CRCs valid",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q01",
+          "observed": "18 unique files, CRCs valid",
           "state": "pass",
           "evidence": "output.txt line 3"
         }
@@ -55,9 +55,9 @@
       "expected": "Every member matches the source tree",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q02",
-          "observed": "14/14 byte-identical",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q02",
+          "observed": "18/18 byte-identical",
           "state": "pass",
           "evidence": "output.txt line 4"
         }
@@ -73,8 +73,8 @@
       "expected": "All local guides are linked from SKILL.md",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q03",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q03",
           "observed": "8/8 guides linked",
           "state": "pass",
           "evidence": "output.txt line 5"
@@ -91,8 +91,8 @@
       "expected": "Embedded Python parses to the same tree",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q04",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q04",
           "observed": "Syntax trees match",
           "state": "pass",
           "evidence": "output.txt line 6"
@@ -109,9 +109,9 @@
       "expected": "Embedded JavaScript matches the runner",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q05",
-          "observed": "4 sources match",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q05",
+          "observed": "8 sources match",
           "state": "pass",
           "evidence": "output.txt line 7"
         }
@@ -127,9 +127,9 @@
       "expected": "Node accepts the browser script",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q06",
-          "observed": "4 syntax checks passed",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q06",
+          "observed": "8 syntax checks passed",
           "state": "pass",
           "evidence": "output.txt line 8"
         }
@@ -145,8 +145,8 @@
       "expected": "Init creates an empty ledger",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q07",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q07",
           "observed": "New ledger, exit 0",
           "state": "pass",
           "evidence": "output.txt line 9"
@@ -163,8 +163,8 @@
       "expected": "Init refuses to replace existing data with exit 2",
       "runs": [
         {
-          "build": "929d20921cbb3d9b",
-          "run_id": "20261222T062342Z-Q08",
+          "build": "a35dcd6dedb403b6",
+          "run_id": "20261222T100451Z-Q08",
           "observed": "File unchanged, exit 2",
           "state": "pass",
           "evidence": "output.txt line 10"
