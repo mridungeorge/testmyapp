@@ -91,7 +91,13 @@ Use a separate plan for discovery. For execution, match test IDs to cases with i
 ~~~sh
 node "$RUN" run plan.json evidence-01
 python3 "$QA" reconcile cases.json --results evidence-01/results.json > reviewed-01.json
-python3 "$QA" check reviewed-01.json --full > decision-01.md
+python3 "$QA" check reviewed-01.json --full --evidence evidence-01 > decision-01.md
 ~~~
 
 Reconcile even after exit 1 if the execution report exists. Inspect input errors before using redirected output. Import compares per-case checkpoints, build and driver type. Append to the most recent reviewed ledger. Never reuse a run ID. Prior failures stay in history. The default failed priority is provisional P1. Triage severity against impact. Verify independent checks, add specific steps, review screenshots, record actual provider and model from corroborating evidence, and document repairs before deciding. The importer deliberately leaves missing human or agent observations blank. The host must run computer-use cases and append the actual outcomes separately. Keep unresolved tasks blocked. Cross-check every discovered control and queue item against the final ledger.
+
+## Evidence verification
+
+A full check accepts a pass only when it can verify it. Give the directory that holds the runner output with --evidence. Use a parent directory when there are several runs. A pass counts as runner-verified when its evidence names that case's checkpoint inside the directory, the checkpoint and results file match the hashes in the run's manifest.json, the build and run ID agree with the ledger, and a web or native case also names a screenshot from the same manifest. Editing a checkpoint, borrowing another case's file or reusing a run from another build makes the pass unverified.
+
+A pass observed by the host or a person, such as a computer-use case, cannot have a runner checkpoint. Record it with a method that starts with manual, the observation and a named reviewer. It is counted as manually attested and limits the decision to REVIEW. Any other pass is reported as unverified and the decision is INCOMPLETE. Without --evidence a full check treats every pass that is not attested as unverified. The report footer gives the three counts. These checks stop typed-in results. They cannot prove that a determined person did not fabricate a whole run directory, so review the screenshots.

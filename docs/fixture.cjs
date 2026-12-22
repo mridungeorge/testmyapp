@@ -37,11 +37,85 @@ by('send').onclick=async()=>{
 </script></html>`
 async function start() {
   const drafts=[]
+  let todos=1, fixed=false, attempts=0, revoked=false
   const server=http.createServer(async (req,res)=>{
     res.setHeader('cache-control','no-store')
     const json=data=>{res.setHeader('content-type','application/json');res.end(JSON.stringify(data))}
     const latest=()=>({title:drafts.at(-1)||'',copies:drafts.length})
     if(req.url==='/'){res.setHeader('content-type','text/html');return res.end(html)}
+    // Extra synthetic pages for runner checks. None are linked from the home page.
+    const route=req.url.split('?')[0]
+    const page=(body,status=200)=>{res.statusCode=status;res.setHeader('content-type','text/html')
+      res.end('<!doctype html><html lang="en"><title>Fixture</title><meta name="viewport" content="width=device-width, initial-scale=1">'+body+'</html>')}
+    const who=revoked ? undefined : (req.headers.cookie||'').split(/; */).find(c=>c==='sid=fixture' || c==='sid=other')
+    const signed=Boolean(who)
+    const escape=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+    const query=new URL(req.url,'http://localhost').searchParams
+    if(route==='/secure'){
+      res.setHeader('content-security-policy',"default-src 'self'");res.setHeader('x-content-type-options','nosniff')
+      res.setHeader('x-frame-options','DENY');res.setHeader('referrer-policy','no-referrer')
+      return page('<main><h1>Secure</h1><p>Results for '+escape(query.get('q') || '')+'</p></main>')
+    }
+    if(route==='/search') return page('<h1>Search</h1><p>Results for '+(query.get('q') || '')+'</p>')
+    if(route==='/cors-open'){res.setHeader('access-control-allow-origin',req.headers.origin || '*');res.setHeader('access-control-allow-credentials','true');return json({ok:true})}
+    if(route==='/api/notes/1'){ if(who!=='sid=fixture') res.statusCode=who ? 403 : 401; return json(who==='sid=fixture'?{title:'Mine'}:{error:'Denied'}) }
+    if(route==='/api/open-notes/1'){ if(!who) res.statusCode=401; return json(who?{title:'Mine'}:{error:'Sign in'}) }
+    if(route==='/flag') return json({ok:fixed})
+    if(route==='/tools') return page('<h1>Tools</h1><a href="/secure" target="_blank">Open help</a><button id="c">Copy code</button><p style="color:'+escape(query.get('c') || 'black')+'">Stable text</p>'+
+      '<script>c.onclick=()=>navigator.clipboard.writeText("QA-2026")</script>')
+    if(route==='/frame-title') return page('<h1>Titled</h1><iframe src="/inner" title="Embedded form"></iframe>')
+    if(route==='/broken') return page('<h1>Broken</h1><img src="/missing.png" alt=""><script>fetch("/api/none");console.error("profile failed")</script>')
+    if(route==='/quiet') return page('<h1>Quiet</h1><img src="/missing.png" alt="">')
+    if(route==='/ext'){
+      let other=''
+      try { other=new URL(new URL(req.url,'http://localhost').searchParams.get('o')).origin } catch {}
+      return page('<h1>External</h1><link rel="stylesheet" href="'+other+'/x.css">')
+    }
+    if(route==='/login' && req.method==='GET') return page('<h1>Sign in</h1><form method="post" action="/login"><label>User<input name="u"></label><label>Password<input type="password" name="p"></label><button>Sign in</button></form>')
+    if(route==='/login' && req.method==='POST'){
+      let form=''
+      for await(const chunk of req) form+=chunk
+      const given=new URLSearchParams(form).get('p')
+      if(!['fixture-pass','fixture-other'].includes(given)) return page('<h1>Sign in</h1><p>Invalid details</p>',401)
+      res.statusCode=303;res.setHeader('set-cookie',(given==='fixture-pass'?'sid=fixture':'sid=other')+'; Path=/'+(given==='fixture-pass'?'; HttpOnly; SameSite=Lax':''));res.setHeader('location','/account');return res.end()
+    }
+    if(route==='/account'){
+      if(signed) return page('<h1>Account</h1><p>Welcome</p>')
+      res.statusCode=302;res.setHeader('location','/login');return res.end()
+    }
+    if(route==='/api/me'){ if(!signed) res.statusCode=401; return json(signed?{name:who==='sid=fixture'?'member':'other'}:{error:'Sign in'}) }
+    if(route==='/token'){ const ok=req.headers.authorization==='Bearer fixture-token'; if(!ok) res.statusCode=401; return json({ok}) }
+    if(route==='/todos') return page('<h1>Todos</h1><button id="del">Delete todo</button><output id="out"></output><script>'+
+      'del.onclick=async()=>{if(confirm("Delete this todo?")){await fetch("/todo",{method:"DELETE"});out.textContent="Deleted"}else out.textContent="Kept"}</script>')
+    if(route==='/todo' && req.method==='DELETE'){ todos=0; return json({count:todos}) }
+    if(route==='/todo-count') return json({count:todos})
+    if(route==='/spa') return page('<h1>Workspace</h1><button id="d">Dashboard</button><button id="r">Reports</button><div id="v"></div><script>'+
+      'd.onclick=()=>{history.pushState({},"","/spa/dashboard");v.innerHTML="<h2>Dashboard</h2>"};'+
+      'r.onclick=()=>{history.pushState({},"","/spa/reports");v.innerHTML="<h2>Reports</h2><button id=y>Sync now</button>";y.onclick=()=>fetch("/save",{method:"POST",body:JSON.stringify({title:"sync"})})}</script>')
+    if(route==='/sloppy') return page('<h1>Sloppy</h1><input placeholder="Search"><button><svg width="16" height="16"></svg></button>'+
+      '<p>Lorem ipsum dolor sit amet</p><a href="#">Learn more</a><button style="width:12px;height:12px;padding:0;margin:0" aria-label="Close"></button>'+
+      '<p style="width:60px;overflow:hidden;white-space:nowrap">A very long sentence that is cut off</p>'+
+      '<div style="position:relative;height:70px"><button style="position:absolute;left:0;top:0;width:120px;height:40px;margin:0">Buy now</button>'+
+      '<button style="position:absolute;left:20px;top:10px;width:120px;height:40px;margin:0">Cancel plan</button></div>'+
+      '<p data-testid="hard">$48,210</p><p data-testid="live"></p><script>fetch("/stats").then(r=>r.json()).then(d=>{document.querySelector("[data-testid=live]").textContent=d.revenue})</script>')
+    if(route==='/stats') return json({revenue:'$1,204'})
+    if(route==='/leak') return page('<h1>Leak</h1><script>const key="'+'sk_'+'live_'+'synthetic0fixture0key0001'+'"</script>')
+    const join='<output id="o"></output><script>f.onsubmit=async e=>{e.preventDefault();await fetch("/save",{method:"POST",body:JSON.stringify({title:f.email.value})}).catch(()=>{});o.textContent="Joined"}</script>'
+    if(route==='/signup') return page('<h1>Sign up</h1><form id="f"><label>Name<input name="name"></label><label>Email<input name="email"></label><button>Join</button></form>'+join)
+    if(route==='/signup-good') return page('<h1>Sign up</h1><form id="f"><label>Email<input type="email" name="email" required></label><button>Join</button></form>'+join)
+    if(route==='/admin') return page('<h1>Admin</h1><p>Member list and billing export for the synthetic workspace</p>')
+    if(route==='/api/admin') return json({members:3})
+    if(route==='/flaky') return page('<h1>Flaky</h1><button id="s">Save note</button><output id="o"></output><script>'+
+      's.onclick=async()=>{try{const r=await fetch("/save",{method:"POST",body:JSON.stringify({title:"Note 9"})});o.textContent=r.ok?"Saved":"Could not save"}catch{o.textContent="Could not save"}}</script>')
+    if(route==='/files') return page('<h1>Files</h1><label>Avatar<input type="file" id="f"></label><output id="o"></output><a href="/export.csv" download>Export CSV</a><script>'+
+      'f.onchange=()=>{const x=f.files[0];o.textContent=x.name+(x.type.startsWith("image/")?" accepted":" rejected")}</script>')
+    if(route==='/export.csv'){res.setHeader('content-type','text/csv');res.setHeader('content-disposition','attachment; filename="notes.csv"');return res.end('title\nDraft 41\n')}
+    if(route==='/board') return page('<h1>Board</h1><div data-testid="card" draggable="true" style="padding:1rem;border:1px solid">Card A</div>'+
+      '<div data-testid="done" style="min-height:5rem;border:1px dashed">Done</div><output id="o"></output><script>'+
+      'const c=document.querySelector("[data-testid=card]"),d=document.querySelector("[data-testid=done]");c.ondragstart=e=>e.dataTransfer.setData("text","a");'+
+      'd.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();d.append(c);o.textContent="Moved"}</script>')
+    if(route==='/frame') return page('<h1>Frame</h1><iframe src="/inner" title="Embedded form"></iframe><canvas width="300" height="120"></canvas>')
+    if(route==='/inner') return page('<button id="b">Show inner</button><output id="o"></output><script>b.onclick=()=>{o.textContent="Inner shown"}</script>')
     if(req.url==='/guest') return json({canEdit:false})
     if(req.url==='/latest') return json(latest())
     if(req.url==='/private'){res.statusCode=403;return json({denied:true})}
@@ -51,18 +125,50 @@ async function start() {
       try {
         const input=JSON.parse(data)
         if(req.url==='/save'){drafts.push(input.title);return json(latest())}
-        if(req.url==='/chat'){
+        if(req.url==='/toggle'){fixed=true;return json({ok:fixed})}
+        const session=(req.headers.cookie||'').includes('sid=')
+        if(req.url==='/api/transfer') return json({moved:session})
+        if(req.url==='/api/transfer-safe'){ if(req.headers.origin && !req.headers.origin.includes(req.headers.host)) res.statusCode=403; return json({moved:res.statusCode===200}) }
+        if(req.url==='/logout'){revoked=true;return json({ok:true})}
+        if(req.url==='/logout-noop') return json({ok:true})
+        if(req.url==='/chat-custom') return json({thread_id:input.thread || 'thread-7',reply:{text:input.thread==='thread-7' && input.question==='And South?'?'3 units':input.question==='North?'?'12 units':'Unknown'}})
+        if(req.url==='/v1/messages'){
+          if(req.headers['x-api-key']!=='fixture-judge-key'){res.statusCode=401;return json({error:'key'})}
+          const asked=JSON.parse(input.messages[0].content)
+          return json({content:[{type:'text',text:'Verdict: '+JSON.stringify({supported:asked.facts.filter(f=>asked.answer.includes(f)),unsupported:asked.facts.filter(f=>!asked.answer.includes(f)),contradicted:[]})}]})
+        }
+        if(req.url==='/chat-slow'){
+          res.setHeader('content-type','text/event-stream')
+          res.write('data: '+JSON.stringify({choices:[{delta:{content:'Sav'}}]})+'\n\n')
+          const timer=setTimeout(()=>{drafts.push('Slow draft');res.end('data: '+JSON.stringify({choices:[{delta:{content:'ed'}}]})+'\n\ndata: [DONE]\n\n')},600)
+          return void res.on('close',()=>{ if(!res.writableEnded) clearTimeout(timer) })
+        }
+        if(req.url==='/login-limited'){ if(++attempts>5) res.statusCode=429; else res.statusCode=401; return json({error:'Invalid'}) }
+        if(req.url==='/login-open'){ res.statusCode=401; return json({error:'Invalid'}) }
+        if(req.url==='/judge') return json({supported:input.facts.filter(f=>input.answer.includes(f)),unsupported:input.facts.filter(f=>!input.answer.includes(f)),contradicted:[]})
+        if(req.url==='/chat-tools'){
+          const q=input.messages.at(-1).content
+          return json({choices:[{message:{role:'assistant',content:q==='Order two'?null:'No action taken',
+            ...(q==='Order two'?{tool_calls:[{type:'function',function:{name:'create_order',arguments:'{"qty":2,"item":"sample A"}'}}]}:{})}}]})
+        }
+        if(['/chat','/chat-anthropic','/chat-stream'].includes(req.url)){
           const m=input.messages
           const q=m.at(-1).content
           const answer=q==='North?'?'12 units':q==='And South?' && m.at(-2)?.content==='12 units'?'3 units':
             q==='Cancel'?'Cancelled':q==='Save draft'?(drafts.push('Draft 41'),'Saved'):'Unknown'
+          if(req.url==='/chat-anthropic') return json({model:'local-fixture',content:[{type:'text',text:answer}]})
+          if(req.url==='/chat-stream'){
+            res.setHeader('content-type','text/event-stream')
+            const half=Math.ceil(answer.length/2)
+            return res.end([answer.slice(0,half),answer.slice(half)].map(part=>'data: '+JSON.stringify({choices:[{delta:{content:part}}]})+'\n\n').join('')+'data: [DONE]\n\n')
+          }
           return json({model:'local-fixture',choices:[{message:{role:'assistant',content:answer}}]})
         }
       } catch {res.statusCode=400;return json({error:'Invalid fixture request'})}
     }
     res.statusCode=404;json({error:'Missing'})
   })
-  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve))
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(Number(process.env.QA_FIXTURE_PORT) || 0,'127.0.0.1',resolve))
   return {server,origin:'http://127.0.0.1:'+server.address().port}
 }
 module.exports={start}

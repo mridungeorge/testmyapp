@@ -1,11 +1,11 @@
-dist/test-my-app.zip   56,560 bytes
-SHA-256   d17c204dc9be4d49d0f3f6659f9058a2b1c92f8351bd9208862be925265cb260
-PASS    Q01  ZIP integrity        14 unique files, CRCs valid
-PASS    Q02  Release vs source    14/14 byte-identical
+dist/test-my-app.zip   96,019 bytes
+SHA-256   2dcd65bf5ec7a94eb085c632a91eddea11136e1140d0bb5e470509f3f4613017
+PASS    Q01  ZIP integrity        18 unique files, CRCs valid
+PASS    Q02  Release vs source    18/18 byte-identical
 PASS    Q03  Reference links      8/8 guides linked
 PASS    Q04  Standalone Python    Syntax trees match
-PASS    Q05  Standalone JS        4 sources match
-PASS    Q06  Playwright syntax    4 syntax checks passed
+PASS    Q05  Standalone JS        8 sources match
+PASS    Q06  Playwright syntax    8 syntax checks passed
 PASS    Q07  First run            New ledger, exit 0
 PASS    Q08  Overwrite guard      File unchanged, exit 2
 Executed 8 of 8 planned cases on this build. 8 pass

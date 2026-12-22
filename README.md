@@ -33,12 +33,25 @@ Open a project in Claude Code and use `/test-my-app release fix` for local repai
 
 | Driver | What runs | What you need |
 | --- | --- | --- |
-| [Playwright](scripts/web.cjs) | Explore navigation, probe eligible inputs, take screenshots, exercise forms and check saved results across viewports | Playwright and a browser, plus an isolated HTTP app on loopback |
-| [API and chat](scripts/run.cjs) | Check response fields, guest permissions, privacy markers, multi-turn replies, numeric facts and independent side effects | Local test endpoints, expected facts and approval for any live model calls |
+| [Playwright](scripts/web.cjs) | Explore navigation, probe eligible inputs, take screenshots, exercise forms and check saved results across viewports. Sign in test roles once and reuse the session, answer confirm dialogs, and fail on 4xx responses, console errors and failed requests | Playwright and a browser, plus an isolated HTTP app on loopback. List any external service origins to allow or stub |
+| [API and chat](scripts/run.cjs) | Check response fields, guest permissions, privacy markers, multi-turn replies, numeric facts and independent side effects. Send signed-in and write requests (POST, PUT, PATCH, DELETE) | Local test endpoints, expected facts and approval for any live model calls. Credentials come from environment variables |
 | [Appium and Maestro](scripts/device.cjs) | Collect native controls with Appium, tap, type and verify outcomes on Android or iOS. Appium also supports packaged Windows apps. | A named test device or app and installed drivers |
-| Computer use | The agent opens the intended screen, reviews layout, operates custom controls and checks the result | An active host session with permission to operate that screen |
+| Computer use | The agent opens the intended screen, reviews layout, operates custom controls and checks the result. The runner writes a handoff and validates the recorded observation | An active host session with permission to operate that screen |
+| [Security and access](scripts/security.cjs) | Check headers, cookies, CORS, reflected input, login rate limits and object access between roles. Sweep protected routes as an anonymous visitor | Sandbox roles for the access checks |
 
-**[See Chromium run the demo on GitHub Actions](https://github.com/mridungeorge/testmyapp/actions/runs/50990033008/job/157418155972).** Open the local application and Chromium checks in the job log. The browser found two distinct screen states in four attempts, saved and reopened a draft, and checked a two-turn conversation. The negative test deliberately expected 13 units when the fixture returned 12. The runner caught the mismatch. All ten engine tests passed with zero skipped.
+### What the runner checks without being asked
+
+| On every web case and exploration | On exploration |
+| --- | --- |
+| 4xx and 5xx responses, console errors and failed requests | Links that land on an error page |
+| Secrets in pages, scripts and API responses | Controls with no accessible name and placeholder-only labels |
+| Requests to origins the plan does not list | Placeholder content, overlapping controls, small touch targets, clipped text |
+| A save, submit or delete with no proof that it was stored | Forms that submit empty or accept an invalid email (with `--forms validate`) |
+| Unexpected dialogs and popups | Embedded frames, canvases, and a readable `.env` or `.git/config` |
+
+Each run leaves `report.html`, `junit.xml`, `findings.sarif` and a hashed `manifest.json` in its directory. See the [runner guide](references/browser-runner.md) for roles, external services, fault injection, accessibility rules, budgets, visual baselines, chat checks, the Electron driver and retests. The [changelog](CHANGELOG.md) lists what is not built or not yet proven on a real device, other browsers and other operating systems.
+
+**[See Chromium run the demo on GitHub Actions](https://github.com/mridungeorge/testmyapp/actions/runs/50990033008/job/157418155972).** Open the local application and Chromium checks in the job log. The browser found two distinct screen states in four attempts, saved and reopened a draft, and checked a two-turn conversation. The negative test deliberately expected 13 units when the fixture returned 12. The runner caught the mismatch. The linked run predates the current sixteen engine tests. Run the commands under Verify the runner for the present suite.
 
 ### Try it on the included app
 
@@ -60,15 +73,20 @@ node docs/demo.cjs notes-browser --browser
 After confirming the server, storage and integrations are disposable and all data is synthetic, replace the example origin with your test server. Results stay in a fresh private directory. Use the [driver guide](references/browser-runner.md) for executable examples.
 
 ```sh
-node scripts/run.cjs explore http://127.0.0.1:3000 discovery-01 --sandbox
+node scripts/run.cjs doctor
+node scripts/run.cjs explore http://127.0.0.1:3000 discovery-01 --sandbox --forms validate
+node scripts/run.cjs draft discovery-01 draft-01
 node scripts/run.cjs run plan.json evidence-01
+node scripts/run.cjs retest plan.json evidence-01 retest-01
 ```
+
+The draft command writes a product map and a plan from the exploration. Both are refused until you fill their TODO entries and remove the draft flag. The retest command reruns what failed, twice, on a new build.
 
 Exploration returns **INCOMPLETE** by design. It follows bounded navigation and queues actions needing an expected result. The agent uses that inventory to write `plan.json`, runs the second command and checks the remaining work. Review `report.md`, `results.json`, `queue.json` and private attachments. [Reconcile the results](references/ledger.md) against the original product scope before making any release decision. Screen control and model access come from the active environment. Installing the ZIP grants neither permission.
 
 ## See a real run
 
-The first draft of this guide had an installation bug. On a clean project, `unzip` couldn't create `.claude/skills` because its parent directory didn't exist. Adding `mkdir -p .claude/skills` fixed it. We retried in **two fresh directories**. Both installs matched all 14 source files, and the installed CLI created a new case ledger each time.
+The first draft of this guide had an installation bug. On a clean project, `unzip` couldn't create `.claude/skills` because its parent directory didn't exist. Adding `mkdir -p .claude/skills` fixed it. We retried in **two fresh directories**. Both installs matched all 14 source files of that version, and the installed CLI created a new case ledger each time. The package now holds 18 files.
 
 <div align="center">
   <a href="docs/run/install.txt"><img src="assets/qa-demo.gif" alt="An install fails with exit 2. Creating the missing directory fixes it. Two clean installs match 14 files each and the package passes eight local checks." width="880"></a>
@@ -82,7 +100,7 @@ The final screen shows [eight local checks](#reproduce-the-recorded-run) on this
 
 ## Install
 
-Choose one installation method for your environment. The [upload ZIP](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) contains the skill folder, eight guides and five scripts. GitHub's **Code → Download ZIP** contains the entire repository, including documentation and the recorded run.
+Choose one installation method for your environment. The [upload ZIP](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) contains the skill folder, eight guides and nine scripts. GitHub's **Code → Download ZIP** contains the entire repository, including documentation and the recorded run.
 
 ### Claude Code and Codex
 
@@ -226,7 +244,7 @@ If a fix stalls, the agent records the remaining cause and next experiment. It c
 
 ## Read the release decision
 
-The agent records the scope, build, case IDs, expected results and observed evidence in a [coverage ledger](references/ledger.md). The [Python helper](scripts/qa.py) checks those records. The reviewer still has to look for omitted features and misleading evidence.
+The agent records the scope, build, case IDs, expected results and observed evidence in a [coverage ledger](references/ledger.md). The [Python helper](scripts/qa.py) checks those records. In a full check it verifies each pass against the runner's hashed output (`--evidence RUN_DIR`). A pass typed into the ledger without that proof returns INCOMPLETE, and a manually attested pass limits the decision to REVIEW. The reviewer still has to look for omitted features and misleading evidence.
 
 | Decision | What it means | Next step |
 | --- | --- | --- |
@@ -268,7 +286,7 @@ The verifier refuses to reuse an output directory. The report helper exits with 
 
 | Check | Recorded result |
 | --- | --- |
-| ZIP integrity and contents | 14 unique files, valid CRCs, 14 byte-for-byte source matches |
+| ZIP integrity and contents | 18 unique files, valid CRCs, 18 byte-for-byte source matches |
 | Guide links | All eight guides resolve from the skill entry point |
 | Standalone helpers | Python syntax trees match and JavaScript source text matches |
 | Browser runner | The package check covers syntax. The [separate CI run](https://github.com/mridungeorge/testmyapp/actions/runs/50990033008) exercised Chromium. |
@@ -291,7 +309,7 @@ node --test docs/test_engine.cjs
 QA_REAL_BROWSER=1 node --test docs/test_engine.cjs
 ```
 
-The last command requires Chromium and Playwright. It fails if the browser cannot run. The other engine tests use a real loopback server, a simulated Appium endpoint and generated Maestro steps. Some tests intentionally produce HOLD or INCOMPLETE to verify that incorrect outcomes are detected. Read the test summary for the suite result.
+The last command requires Chromium and Playwright (`npm ci`, then `npx playwright install chromium`). It fails if the browser cannot run. With `axe-core` installed it also runs the accessibility rules. The suite ends with a full pipeline test: a product map, a real browser run, the import and the evidence check. The other engine tests use a real loopback server, a simulated Appium endpoint and generated Maestro steps. Some tests intentionally produce HOLD or INCOMPLETE to verify that incorrect outcomes are detected. Read the test summary for the suite result.
 
 ## Field guides
 
@@ -305,6 +323,22 @@ The last command requires Chromium and Playwright. It fails if the browser canno
 | [Browser runner](references/browser-runner.md) | Define repeatable local web journeys |
 | [Ledger](references/ledger.md) | Record evidence and interpret release decisions |
 | [Research and sources](references/sources.md) | Find the standards, documentation and community reports behind the checks |
+
+## Use it in CI
+
+```yaml
+- uses: mridungeorge/testmyapp@v0.2.0
+  with:
+    plan: qa/plan.json
+    output-dir: qa-run
+    fail-on: incomplete
+```
+
+Let the plan's `app` block start your sandbox build, or start it in an earlier step. The action installs Playwright and axe-core, runs the plan, writes the report to the job summary and fails on HOLD, and on INCOMPLETE unless `fail-on` is `hold`. Upload the output directory as an artifact in your own workflow to keep the HTML report, JUnit file and SARIF.
+
+## Licence
+
+[MIT](LICENSE). See [SECURITY.md](SECURITY.md) to report a vulnerability and [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 
 <p align="center">
   <a href="https://github.com/mridungeorge/mobile-app-kit">Mobile App Kit</a> &nbsp; · &nbsp;

@@ -1,0 +1,52 @@
+name: Test My App
+description: Run a reviewed Test My App plan against a sandbox build and fail the job on the decision you choose.
+inputs:
+  plan:
+    description: Path to the reviewed plan.json in your repository
+    required: true
+  output-dir:
+    description: New directory for the evidence. It must not exist
+    required: false
+    default: qa-run
+  fail-on:
+    description: hold fails on a failed case only. incomplete also fails on blocked, unverified or queued work
+    required: false
+    default: incomplete
+  playwright-version:
+    description: Playwright version to install
+    required: false
+    default: 1.63.0
+outputs:
+  decision:
+    description: HOLD, INCOMPLETE or PLANNED CHECKS PASSED
+    value: ${{ steps.run.outputs.decision }}
+runs:
+  using: composite
+  steps:
+    - name: Install the browser runner
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        PLAYWRIGHT_VERSION: ${{ inputs.playwright-version }}
+      run: |
+        npm install --no-save --no-package-lock --ignore-scripts "playwright@$PLAYWRIGHT_VERSION" axe-core
+        ./node_modules/.bin/playwright install --with-deps chromium
+    - name: Run the plan
+      id: run
+      shell: bash
+      env:
+        QA_PLAN: ${{ inputs.plan }}
+        QA_OUT: ${{ inputs.output-dir }}
+        QA_FAIL_ON: ${{ inputs.fail-on }}
+        QA_RUNNER: ${{ github.action_path }}/scripts/run.cjs
+      run: |
+        set +e
+        node "$QA_RUNNER" run "$QA_PLAN" "$QA_OUT"
+        code=$?
+        set -e
+        if [ "$code" = "2" ]; then echo "The plan or setup was rejected."; exit 2; fi
+        decision=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1]+'/results.json','utf8')).decision)" "$QA_OUT")
+        echo "decision=$decision" >> "$GITHUB_OUTPUT"
+        cat "$QA_OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$decision" = "HOLD" ]; then exit 1; fi
+        if [ "$decision" = "INCOMPLETE" ] && [ "$QA_FAIL_ON" = "incomplete" ]; then exit 1; fi

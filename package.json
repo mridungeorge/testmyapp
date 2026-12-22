@@ -1,0 +1,33 @@
+{
+  "name": "test-my-app",
+  "version": "0.2.0",
+  "description": "Hands-on end-to-end QA skill and runner for coding agents",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mridungeorge/testmyapp.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "test-my-app": "scripts/run.cjs"
+  },
+  "files": [
+    "SKILL.md",
+    "references/",
+    "scripts/",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "python3 docs/build.py",
+    "verify": "python3 docs/verify.py",
+    "test": "python3 docs/test_coverage.py && node --test docs/test_engine.cjs",
+    "test:browser": "QA_REAL_BROWSER=1 node --test docs/test_engine.cjs",
+    "demo": "node docs/demo.cjs .qa/demo --browser"
+  },
+  "optionalDependencies": {
+    "playwright": "1.63.0",
+    "axe-core": "4.14.1"
+  }
+}

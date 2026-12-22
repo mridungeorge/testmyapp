@@ -1,0 +1,67 @@
+name: Device and desktop checks (experimental)
+# These jobs have never run. They exist to give the native and desktop drivers a first real run.
+# Start them by hand from the Actions tab. A failure here does not block anything.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    name: Android emulator through Appium
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Allow hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install Appium and the Android driver
+        run: |
+          npm install --global appium
+          appium driver install uiautomator2
+      - name: Write a plan against the built-in Settings app
+        run: |
+          cat > "$RUNNER_TEMP/device-plan.json" <<'EOF'
+          {"build":"emulator-smoke","sandbox":true,"allowDevice":true,"allowWrites":true,"screenshots":true,"timeout":90000,
+           "tests":[{"id":"settings","driver":"appium","platform":"Android","device":"emulator-5554",
+                     "app":"com.android.settings","activity":"com.android.settings.Settings","explore":true,"walk":3}]}
+          EOF
+      - name: Boot the emulator and explore one screen
+        uses: reactivecircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13 # v2.9.0
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: |
+            appium --address 127.0.0.1 --port 4723 > "$RUNNER_TEMP/appium.log" 2>&1 &
+            sleep 15
+            node scripts/run.cjs run "$RUNNER_TEMP/device-plan.json" "$RUNNER_TEMP/device-run" || true
+            node -e "const r=require(process.argv[1]+'/results.json').results[0];console.log(r.state,r.observed);process.exit(r.state==='explored'?0:1)" "$RUNNER_TEMP/device-run"
+  desktop:
+    name: Electron window under a virtual display
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Install the runner, Chromium and Electron
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
+          npm install --no-save electron
+      - name: Run the desktop driver test
+        env:
+          QA_REAL_BROWSER: '1'
+          NODE_PATH: ${{ github.workspace }}/node_modules
+        run: xvfb-run -a node --test --test-name-pattern="Electron window" docs/test_engine.cjs

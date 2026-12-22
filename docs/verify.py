@@ -17,7 +17,7 @@ PACKAGE = ROOT / "dist/test-my-app.zip"
 SINGLE = ROOT / "dist/standalone/SKILL.md"
 CLI = ROOT / "scripts/qa.py"
 JS = ROOT / "scripts/journeys.spec.cjs"
-JS_FILES = [JS, *(ROOT / "scripts" / n for n in ("run.cjs", "web.cjs", "device.cjs"))]
+JS_FILES = [JS, *(ROOT / "scripts" / n for n in ("run.cjs", "web.cjs", "device.cjs", "app.cjs", "checks.cjs", "security.cjs", "report.cjs"))]
 PREFIX = "test-my-app/"
 
 
@@ -78,7 +78,7 @@ def javascript_copy():
     require(len(blocks) == len(JS_FILES), "Unexpected script count")
     for script, block in zip(JS_FILES, blocks):
         require(block.strip() == script.read_text(encoding="utf-8").strip(), "Embedded script mismatch")
-    return "4 sources match"
+    return f"{len(JS_FILES)} sources match"
 
 
 def javascript_syntax():
@@ -88,7 +88,7 @@ def javascript_syntax():
     for script in JS_FILES:
         result = subprocess.run([node, "--check", str(script)], capture_output=True, timeout=15)
         require(result.returncode == 0, "JavaScript syntax error")
-    return "4 syntax checks passed"
+    return f"{len(JS_FILES)} syntax checks passed"
 
 
 def initialise():

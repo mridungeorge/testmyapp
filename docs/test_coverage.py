@@ -1,5 +1,6 @@
 """Regression tests for the coverage checker using synthetic records only."""
 from copy import deepcopy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -150,6 +151,76 @@ class Coverage(unittest.TestCase):
     def test_stale_build(self):
         self.doc["build"] = "next"
         self.assertEqual(self.verdict(), "INCOMPLETE")
+
+    def decision(self, evidence=None):
+        return qa.report(self.doc, evidence, True)[0].splitlines()[0].split(" · ", 1)[1]
+
+    def runner_output(self, root):
+        """Write the files a real runner leaves behind for every case."""
+        run, files = "run-01", {}
+
+        def save(name, data):
+            (root / name).write_bytes(data)
+            files[name] = hashlib.sha256(data).hexdigest()
+
+        for key, case in self.index.items():
+            save(key + ".result.json", json.dumps(dict(id=key, state="pass", observed="matched")).encode())
+            attempt = case["runs"][0]
+            attempt.update(run_id=run + "-" + key, evidence=str(root / (key + ".result.json")))
+            if case["mode"] in ("web", "native"):
+                save(key + "-final.png", bytes.fromhex("89504e470d0a1a0a") + bytes(600))
+                attempt["surface_evidence"] = str(root / (key + "-final.png"))
+        save("results.json", json.dumps(dict(build=self.doc["build"], run=run, results=[])).encode())
+        (root / "manifest.json").write_text(json.dumps(dict(run=run, files=files)), encoding="utf-8")
+
+    def test_typed_in_passes_cannot_clear_a_full_review(self):
+        self.assertEqual(self.verdict(), "PASS FOR PLANNED SCOPE")
+        self.assertEqual(self.decision(), "INCOMPLETE")
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(self.decision(Path(directory)), "INCOMPLETE")
+
+    def test_runner_evidence_is_verified_and_tampering_is_caught(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.runner_output(root)
+            self.assertEqual(self.decision(root), "PASS FOR PLANNED SCOPE")
+            self.assertEqual(self.decision(), "INCOMPLETE")
+            with tempfile.TemporaryDirectory() as elsewhere:
+                self.assertEqual(self.decision(Path(elsewhere)), "INCOMPLETE")
+            (root / "desk.screen.result.json").write_text(json.dumps(dict(id="desk.screen", state="pass", observed="edited")))
+            report = qa.report(self.doc, root, True)[0]
+            self.assertTrue(report.startswith("# QA decision · INCOMPLETE"))
+            self.assertIn("1 recorded passes have no verifiable runner evidence · desk.screen", report)
+
+    def test_other_build_or_borrowed_checkpoint_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.runner_output(root)
+            self.index["desk.access"]["runs"][0]["evidence"] = str(root / "desk.screen.result.json")
+            self.assertEqual(self.decision(root), "INCOMPLETE")
+            self.runner_output(root)
+            (root / "results.json").write_text(json.dumps(dict(build="older", run="run-01", results=[])))
+            self.assertEqual(self.decision(root), "INCOMPLETE")
+
+    def test_manual_attestation_caps_the_decision_at_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.runner_output(root)
+            attempt = self.index["phone.screen"]["runs"][0]
+            attempt.update(method="manual host observation", evidence="Observed on the emulator", reviewer="QA lead")
+            self.assertEqual(self.decision(root), "REVIEW")
+            del attempt["reviewer"]
+            self.assertEqual(self.decision(root), "INCOMPLETE")
+
+    def test_command_line_rejects_typed_in_passes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = Path(directory) / "cases.json"
+            ledger.write_text(json.dumps(self.doc), encoding="utf-8")
+            cmd = [sys.executable, str(ROOT / "scripts/qa.py"), "check", str(ledger), "--full"]
+            done = subprocess.run(cmd, capture_output=True)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn(b"INCOMPLETE", done.stdout.splitlines()[0])
+            self.assertEqual(subprocess.run(cmd + ["--evidence", str(ledger)], capture_output=True).returncode, 2)
 
     def test_package_report_is_not_app_coverage(self):
         cmd = [sys.executable, str(ROOT / "scripts/qa.py"), "check", str(ROOT / "docs/run/cases.json"), "--full"]
