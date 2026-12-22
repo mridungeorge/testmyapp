@@ -83,3 +83,15 @@ The following single surface illustrates the format. Add every supported combina
 - For every passing case record a distinct run_id, build, state, method, observed result and redacted evidence. Web and native passes require interaction set to automated, the actual driver and surface_evidence identifying a redacted screenshot, trace step or detailed observation. Screen checks need visual_review. Action and journey cases need steps.
 - Record independent_check for journey outcomes, storage, API, account, security and all AI cases. Compare the actual downstream result with a second source. For AI also record provider as live, sandbox or replay. The live case requires provider live and the actual model. A test double can verify recovery but cannot stand in for the live provider. Use blocked with observed and next when proof cannot be obtained.
 - The helper reconstructs the minimum set from the supplied surfaces. It flags changed or missing cases and checks evidence fields. It cannot observe the app or validate the truth of an entry. Compare the plan against real screens and source discovery again before the decision. Never use a focused package check as an application verdict.
+
+## Bring in executed cases
+
+Use a separate plan for discovery. For execution, match test IDs to cases with independent expected values set before the run. Use the identical build ID. Keep discovery output separate. Do not import untrusted files. Run the following in the private workspace with fresh output names.
+
+~~~sh
+node "$RUN" run plan.json evidence-01
+python3 "$QA" reconcile cases.json --results evidence-01/results.json > reviewed-01.json
+python3 "$QA" check reviewed-01.json --full > decision-01.md
+~~~
+
+Reconcile even after exit 1 if the execution report exists. Inspect input errors before using redirected output. Import compares per-case checkpoints, build and driver type. Append to the most recent reviewed ledger. Never reuse a run ID. Prior failures stay in history. The default failed priority is provisional P1. Triage severity against impact. Verify independent checks, add specific steps, review screenshots, record actual provider and model from corroborating evidence, and document repairs before deciding. The importer deliberately leaves missing human or agent observations blank. The host must run computer-use cases and append the actual outcomes separately. Keep unresolved tasks blocked. Cross-check every discovered control and queue item against the final ledger.

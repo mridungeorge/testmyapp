@@ -122,6 +122,31 @@ class Coverage(unittest.TestCase):
         case["runs"][-1]["evidence"] = "separate stub"
         self.assertEqual(self.verdict(), "PASS FOR PLANNED SCOPE")
 
+    def test_import_runner_records_and_reject_replay(self):
+        key = "desk.chat.live"
+        self.index[key]["runs"] = []
+        row = dict(id=key, state="pass", observed="Fixture text", driver="web",
+                   attachments=[], providerDeclared="live")
+        data = dict(build=self.doc["build"], run="local-01", results=[row])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / (key + ".result.json")).write_text(json.dumps(row))
+            qa.reconcile(self.doc, data, root)
+            self.assertEqual(self.verdict(), "INCOMPLETE")
+            with self.assertRaises(ValueError):
+                qa.reconcile(deepcopy(self.doc), data, root)
+            with self.assertRaises(ValueError):
+                qa.reconcile(self.doc, dict(data, build="wrong"), root)
+
+    def test_api_cannot_replace_screen_case(self):
+        key = "desk.screen"
+        row = dict(id=key, state="pass", observed="Fixture", driver="api", attachments=[])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / (key + ".result.json")).write_text(json.dumps(row))
+            with self.assertRaises(ValueError):
+                qa.reconcile(self.doc, dict(build=self.doc["build"], run="api-01", results=[row]), root)
+
     def test_stale_build(self):
         self.doc["build"] = "next"
         self.assertEqual(self.verdict(), "INCOMPLETE")

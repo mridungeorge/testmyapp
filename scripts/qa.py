@@ -338,14 +338,69 @@ def report(doc):
     return "\n".join(out), 0 if verdict.startswith("PASS") else 1
 
 
+def reconcile(doc, results, directory):
+    """Import raw checkpoints without treating queued or discovery work as passes."""
+    require(doc.get("profile") == "full" and results["build"] == doc["build"],
+            "Require the same build and a full ledger")
+    read_ledger(doc)
+    index = {c["id"]: c for c in doc["cases"]}
+    require(present(results, "run") and isinstance(results["results"], list) and results["results"],
+            "Missing runner records")
+    modes = {"web": {"web"}, "appium": {"native"}, "maestro": {"native"},
+             "chat": {"api", "suite"}, "api": {"api", "suite"}}
+    seen = set()
+    for r in results["results"]:
+        key = r["id"]
+        require(key in index and key not in seen and re.fullmatch(r"[A-Za-z0-9_.-]+", key),
+                "Match each execution ID to one ledger case. Process discovery separately")
+        seen.add(key)
+        case = index[key]
+        require(present(case, "expected"), "Set independent expectations before running")
+        state, driver = r["state"], r["driver"]
+        require(state in ("pass", "fail", "blocked") and present(r,"observed"), "Discovery cannot be imported")
+        require((driver == "computer" and state == "blocked") or case["mode"] in modes.get(driver, set()),
+                "Driver cannot cover this mode")
+        checkpoint = directory / (key + ".result.json")
+        require(checkpoint.is_file() and not checkpoint.is_symlink() and
+                json.loads(checkpoint.read_text(encoding="utf-8")) == r, "Checkpoint mismatch")
+        run_id = results["run"] + "-" + key
+        attempt = dict(build=doc["build"], state=state, run_id=run_id, observed=r["observed"],
+                       evidence=str(checkpoint), method="Local runner " + driver)
+        if state == "blocked":
+            attempt["next"] = "Resolve the named prerequisite and collect new evidence"
+        elif state == "fail":
+            attempt.update(priority="P1", next="Triage impact, reproduce independently and add a regression test")
+        else:
+            if driver in ("web","appium","maestro"):
+                attempt.update(driver=driver, interaction="automated")
+                for name in r["attachments"]:
+                    require(Path(name).name == name, "Invalid evidence path")
+                    image = directory / name
+                    if name.endswith(".png") and image.is_file() and not image.is_symlink():
+                        with image.open("rb") as f:
+                            require(f.read(8) == bytes.fromhex("89504e470d0a1a0a"), "Invalid screenshot")
+                        attempt["surface_evidence"] = str(image)
+                        break
+            if r.get("independent"):
+                attempt["independent_check"] = r["independent"]
+            if r.get("providerDeclared") in ("sandbox", "replay"):
+                attempt["provider"] = r["providerDeclared"]
+        case.setdefault("runs", []).append(attempt)
+    read_ledger(doc)
+    return doc
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=["init","plan","check"])
+    ap.add_argument("action", choices=["init","plan","check","reconcile"])
     ap.add_argument("ledger", type=Path)
+    ap.add_argument("--results", type=Path, help="Execution results.json for reconcile")
     ap.add_argument("--full", action="store_true", help="Reject focused ledgers for app-wide decisions")
     args = ap.parse_args()
+    if (args.action == "reconcile") != bool(args.results):
+        ap.error("Use reconcile cases.json --results RUN/results.json")
     if args.full and args.action != "check":
         ap.error("--full applies only to check. To start an application review use plan product.json")
     try:
@@ -358,6 +413,10 @@ def main():
                 os.link(staged, args.ledger)
             return 0
         doc = json.loads(args.ledger.read_text(encoding="utf-8-sig"))
+        if args.action == "reconcile":
+            results = json.loads(args.results.read_text(encoding="utf-8-sig"))
+            print(json.dumps(reconcile(doc, results, args.results.parent), indent=2, ensure_ascii=False))
+            return 0
         if args.action == "plan":
             require(isinstance(doc, dict) and "cases" not in doc, "Use the original product map, not a populated ledger")
             print(json.dumps(full_plan(doc), indent=2, ensure_ascii=False))
@@ -368,7 +427,7 @@ def main():
         md, status = report(doc)
         print(md)
         return status
-    except (ValueError, OSError, TypeError, KeyError) as e:
+    except (ValueError, OSError, TypeError, KeyError, AttributeError) as e:
         print(f"QA input error: {e}", file=sys.stderr)
         return 2
 

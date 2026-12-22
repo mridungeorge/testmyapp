@@ -13,6 +13,7 @@
   <a href="https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip"><strong>Download Claude ZIP</strong></a> &nbsp; · &nbsp;
   <a href="dist/standalone/SKILL.md">Standalone Markdown</a> &nbsp; · &nbsp;
   <a href="#install">Install</a> &nbsp; · &nbsp;
+  <a href="#run-the-automation">Automation</a> &nbsp; · &nbsp;
   <a href="#your-first-run">First run</a> &nbsp; · &nbsp;
   <a href="docs/run/report.md">Open a real report</a>
 </p>
@@ -25,12 +26,49 @@ A checkout can show “Order placed” even when the order never reaches the das
 
 The skill works across projects. It uses the test tools already available, records missing access and keeps a list of every discovered screen, command and integration that still needs evidence.
 
+## Run the automation
+
+Open a project in Claude Code and use `/test-my-app release fix` for local repairs and two independent retests. Use `/test-my-app full` for an audit. In ChatGPT or Codex ask for the same run with your project and screen tools available. The agent writes the scenarios, operates the available drivers and investigates the remaining queue.
+
+| Driver | What runs | What you need |
+| --- | --- | --- |
+| [Playwright](scripts/web.cjs) | Explore navigation, probe eligible inputs, take screenshots, exercise forms and check saved results across viewports | Playwright and a browser, plus an isolated HTTP app on loopback |
+| [API and chat](scripts/run.cjs) | Check response fields, guest permissions, privacy markers, multi-turn replies, numeric facts and independent side effects | Local test endpoints, expected facts and approval for any live model calls |
+| [Appium and Maestro](scripts/device.cjs) | Collect native controls with Appium, tap, type and verify outcomes on Android or iOS. Appium also supports packaged Windows apps. | A named test device or app and installed drivers |
+| Computer use | The agent opens the intended screen, reviews layout, operates custom controls and checks the result | An active host session with permission to operate that screen |
+
+### Try it on the included app
+
+Run from a checkout with Node 22 or newer. The [disposable notes app](docs/fixture.cjs) uses local storage in memory and deterministic chat replies. The first demo verifies guest permissions, access denial, a follow-up question, cancellation and exactly one saved draft. See the [recorded results from the local app](docs/run/local-app.json).
+
+```sh
+node scripts/run.cjs preflight
+node docs/demo.cjs notes-run
+```
+
+With Playwright and Chromium installed, the next demo drives the actual form, reopens the saved draft and checks a conversation at phone width. Each run needs a new directory.
+
+```sh
+node docs/demo.cjs notes-browser --browser
+```
+
+### Explore your local app
+
+After confirming the server, storage and integrations are disposable and all data is synthetic, replace the example origin with your test server. Results stay in a fresh private directory. Use the [driver guide](references/browser-runner.md) for executable examples.
+
+```sh
+node scripts/run.cjs explore http://127.0.0.1:3000 discovery-01 --sandbox
+node scripts/run.cjs run plan.json evidence-01
+```
+
+Exploration returns **INCOMPLETE** by design. It follows bounded navigation and queues actions needing an expected result. The agent uses that inventory to write `plan.json`, runs the second command and checks the remaining work. Review `report.md`, `results.json`, `queue.json` and private attachments. [Reconcile the results](references/ledger.md) against the original product scope before making any release decision. Screen control and model access come from the active environment. Installing the ZIP grants neither permission.
+
 ## See a real run
 
-The first draft of this guide had an installation bug. On a clean project, `unzip` couldn't create `.claude/skills` because its parent directory didn't exist. Adding `mkdir -p .claude/skills` fixed it. We retried in **two fresh directories**. Both installs matched all 11 source files, and the installed CLI created a new case ledger each time.
+The first draft of this guide had an installation bug. On a clean project, `unzip` couldn't create `.claude/skills` because its parent directory didn't exist. Adding `mkdir -p .claude/skills` fixed it. We retried in **two fresh directories**. Both installs matched all 14 source files, and the installed CLI created a new case ledger each time.
 
 <div align="center">
-  <a href="docs/run/install.txt"><img src="assets/qa-demo.gif" alt="An install fails with exit 2. Creating the missing directory fixes it. Two clean installs match 11 files each and the package passes eight local checks." width="880"></a>
+  <a href="docs/run/install.txt"><img src="assets/qa-demo.gif" alt="An install fails with exit 2. Creating the missing directory fixes it. Two clean installs match 14 files each and the package passes eight local checks." width="880"></a>
   <br>
   <sub>Replay of captured terminal output, paced for reading. Repeated extraction lines are folded.</sub>
   <br>
@@ -41,7 +79,7 @@ The final screen shows [eight local checks](#reproduce-the-recorded-run) on this
 
 ## Install
 
-Choose one installation method for your environment. The [upload ZIP](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) contains the skill folder, eight guides and both helpers. GitHub's **Code → Download ZIP** contains the entire repository, including documentation and the recorded run.
+Choose one installation method for your environment. The [upload ZIP](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) contains the skill folder, eight guides and five scripts. GitHub's **Code → Download ZIP** contains the entire repository, including documentation and the recorded run.
 
 ### Claude Code and Codex
 
@@ -227,7 +265,7 @@ The verifier refuses to reuse an output directory. The report helper exits with 
 
 | Check | Recorded result |
 | --- | --- |
-| ZIP integrity and contents | 11 unique files, valid CRCs, 11 byte-for-byte source matches |
+| ZIP integrity and contents | 14 unique files, valid CRCs, 14 byte-for-byte source matches |
 | Guide links | All eight guides resolve from the skill entry point |
 | Standalone helpers | Python syntax trees match and JavaScript source text matches |
 | Browser runner | Node.js accepted the script syntax. Browser execution remains unverified in this run. |
@@ -236,9 +274,21 @@ The verifier refuses to reuse an output directory. The report helper exits with 
 
 ## Run against a real app
 
-Use the project's existing test suite first. The optional [Playwright adapter](scripts/journeys.spec.cjs) is for isolated local web apps with same-origin assets. It requires a compatible Playwright Test installation and browser. Follow the [runner guide](references/browser-runner.md) to create a journey plan from the app's actual controls. Use the project's own harness for signed-in, multi-origin, offline or real-time flows.
+Use the project's existing test suite first. For existing Playwright Test suites, the additional [Playwright adapter](scripts/journeys.spec.cjs) is for isolated local web apps with same-origin assets. It requires a compatible Playwright Test installation and browser. Follow the [runner guide](references/browser-runner.md) to create a journey plan from the app's actual controls. Use the project's own harness for signed-in, multi-origin, offline or real-time flows.
 
 The agent needs an authorised browser for web interaction, an emulator or device for native behaviour, and test accounts for role-specific workflows. A successful package check provides no assurance about a separate app's security, accessibility or release readiness.
+
+## Verify the runner
+
+```sh
+python3 docs/build.py
+python3 docs/verify.py
+python3 docs/test_coverage.py -v
+node --test docs/test_engine.cjs
+QA_REAL_BROWSER=1 node --test docs/test_engine.cjs
+```
+
+The last command requires Chromium and Playwright. It fails if the browser cannot run. The other engine tests use a real loopback server, a simulated Appium endpoint and generated Maestro steps. Some tests intentionally produce HOLD or INCOMPLETE to verify that incorrect outcomes are detected. Read the test summary for the suite result.
 
 ## Field guides
 

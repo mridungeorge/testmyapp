@@ -1,0 +1,38 @@
+name: Runner verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'references/**'
+      - 'SKILL.md'
+      - 'docs/*.cjs'
+      - 'docs/*.py'
+      - 'dist/**'
+      - '.github/workflows/qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check package and decision rules
+        run: |
+          python3 docs/verify.py
+          python3 docs/test_coverage.py -v
+      - name: Prepare the isolated browser
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Run local application and Chromium checks
+        env:
+          QA_REAL_BROWSER: '1'
+        run: node --test docs/test_engine.cjs

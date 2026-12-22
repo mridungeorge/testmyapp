@@ -17,6 +17,7 @@ PACKAGE = ROOT / "dist/test-my-app.zip"
 SINGLE = ROOT / "dist/standalone/SKILL.md"
 CLI = ROOT / "scripts/qa.py"
 JS = ROOT / "scripts/journeys.spec.cjs"
+JS_FILES = [JS, *(ROOT / "scripts" / n for n in ("run.cjs", "web.cjs", "device.cjs"))]
 PREFIX = "test-my-app/"
 
 
@@ -42,7 +43,7 @@ def archive():
 
 
 def parity():
-    paths = [ROOT / "SKILL.md", *sorted((ROOT / "references").glob("*.md")), CLI, JS]
+    paths = [ROOT / "SKILL.md", *sorted((ROOT / "references").glob("*.md")), CLI, *JS_FILES]
     expected = {PREFIX + p.relative_to(ROOT).as_posix(): p for p in paths}
     with ZipFile(PACKAGE) as z:
         require(set(z.namelist()) == set(expected), "ZIP member list differs")
@@ -72,18 +73,22 @@ def python_copy():
 
 
 def javascript_copy():
-    require(embedded("javascript").strip() == JS.read_text(encoding="utf-8").strip(),
-            "JavaScript code differs")
-    return "Source text matches"
+    source = SINGLE.read_text(encoding="utf-8")
+    blocks = re.findall(r'```javascript\n(.*?)\n```', source, re.S)
+    require(len(blocks) == len(JS_FILES), "Unexpected script count")
+    for script, block in zip(JS_FILES, blocks):
+        require(block.strip() == script.read_text(encoding="utf-8").strip(), "Embedded script mismatch")
+    return "4 sources match"
 
 
 def javascript_syntax():
     node = shutil.which("node")
     if not node:
         raise FileNotFoundError("Node.js unavailable")
-    result = subprocess.run([node, "--check", str(JS)], capture_output=True, timeout=15)
-    require(result.returncode == 0, "JavaScript syntax error")
-    return f"node --check exited {result.returncode}"
+    for script in JS_FILES:
+        result = subprocess.run([node, "--check", str(script)], capture_output=True, timeout=15)
+        require(result.returncode == 0, "JavaScript syntax error")
+    return "4 syntax checks passed"
 
 
 def initialise():

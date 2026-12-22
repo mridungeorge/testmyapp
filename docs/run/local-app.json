@@ -1,0 +1,58 @@
+{
+  "build": "notes-fixture-v1",
+  "run": "6449e07a-a5a1-473b-907d-e4af63624472",
+  "started": "2026-12-22T06:23:41.257Z",
+  "results": [
+    {
+      "id": "guest",
+      "driver": "api",
+      "steps": 0,
+      "attachments": [],
+      "state": "pass",
+      "observed": "HTTP 200 and configured response checks matched",
+      "ms": 24
+    },
+    {
+      "id": "denied",
+      "driver": "api",
+      "steps": 0,
+      "attachments": [],
+      "state": "pass",
+      "observed": "HTTP 403 and configured response checks matched",
+      "ms": 3
+    },
+    {
+      "id": "followup",
+      "driver": "chat",
+      "steps": 2,
+      "attachments": [],
+      "state": "pass",
+      "providerDeclared": "sandbox",
+      "observed": "Validated 2 conversation turns",
+      "ms": 10
+    },
+    {
+      "id": "cancel",
+      "driver": "chat",
+      "steps": 1,
+      "attachments": [],
+      "state": "pass",
+      "providerDeclared": "sandbox",
+      "observed": "Validated 1 conversation turns",
+      "ms": 6
+    },
+    {
+      "id": "save",
+      "driver": "chat",
+      "steps": 1,
+      "attachments": [],
+      "state": "pass",
+      "providerDeclared": "sandbox",
+      "observed": "Validated 1 conversation turns",
+      "independent": "HTTP 200 and configured response checks matched",
+      "ms": 4
+    }
+  ],
+  "queue": [],
+  "decision": "PLANNED CHECKS PASSED"
+}
