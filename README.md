@@ -109,6 +109,33 @@ The slash commands above are Claude Code examples. In other hosts, request the s
 
 Add **`fix`** to authorise local repairs. The skill leaves deployment, real transactions and customer communications outside the run.
 
+## End-to-end application checks
+
+In `full` and `release` runs the agent builds a [product map](references/ledger.md) from the project, the running interface and its documented promises. It records each screen, action and state, then follows at least one complete journey for every client and role. If a test account, emulator or model is unavailable, the report shows the gap.
+
+| What gets tested | Evidence the agent looks for |
+| --- | --- |
+| Screen automation, UI and UX | Real clicks, taps, typing, focus order, layout and accessibility checks on each supported client. Inspect loading, empty and error states, misleading copy and unfinished controls. |
+| Functionality and persistence | Follow a user action through the API and storage. Reopen the app and confirm the saved result independently. Retry after interruption and count records. |
+| AI chat and voice | Compare answers to known data. Correct a detail, ask a follow-up, test ambiguity and missing facts, stop a stream and resume a thread. Verify speech permissions and text fallback where supported. Each chat entry needs a real model response. |
+| AI tools and retrieval | Check source accuracy, role boundaries, confirmation, cancellation and the actual effect of a tool call. Verify a declined action left no change. |
+| Security and privacy | Compare approved test identities against access rules. Check sign-out, input validation, permissions, configuration, dependencies and exposure of synthetic data in logs or exports. |
+| Reliability and release | Measure startup and common tasks, exercise recovery, record the exact build and rerun repaired workflows twice with separate evidence. |
+
+### Try the coverage check
+
+The [example map](docs/examples/product.json) describes desktop chat and Android voice. Run these commands from the repository root in a fresh checkout.
+
+```sh
+mkdir -p .qa
+python3 scripts/qa.py plan docs/examples/product.json > .qa/plan.json
+python3 scripts/qa.py check .qa/plan.json --full
+```
+
+The expected result is **INCOMPLETE** with 58 cases planned, zero executed and exit code 1. The agent still has to operate the app, collect evidence and record the results. The checker validates the records. It cannot confirm the truth of a screenshot or discover a screen omitted from the map.
+
+Run `python3 docs/test_coverage.py -v` to exercise the [regression tests](docs/test_coverage.py). They include missing screen evidence, replayed answers, skipped permission checks and interrupted file creation.
+
 ## How the QA team works
 
 The lead assigns separate roles when the host supports subagents. A single agent can also run these passes in sequence. One agent controls each desktop session, and only the designated fixer edits product code.

@@ -20,16 +20,22 @@ function validate(plan) {
     for (const s of c.steps) {
       assert(Array.isArray(s) && s.every(v => typeof v === 'string'), c.id + ' invalid step')
       const [op, by, name, value] = s
-      if (['reload','back','fits','capture'].includes(op)) {
+      if (['reload','back','fits','capture','inventory'].includes(op)) {
         assert(s.length === 1, c.id + ' invalid step size')
         continue
       }
-      assert(['fill','click','press','check','select','visible','hidden','count','equals','focused','disabled'].includes(op), c.id + ' invalid operation')
+      if (op === 'reply') {
+        assert(s.length === 5 && by === 'testid' && name.trim() && /^[1-9]\d*$/.test(value) && s[4].trim(),
+          c.id + ' reply requires a test id, turn number and expected text')
+        continue
+      }
+      assert(['fill','click','press','check','select','visible','hidden','count','equals','focused','disabled','enabled','checked','hover','uncheck','contains','value'].includes(op), c.id + ' invalid operation')
       assert(['button','link','textbox','heading','checkbox','combobox','tab','radio','menuitem','label','text','testid'].includes(by) && name.trim(), c.id + ' use a named control')
-      assert(s.length === (['fill','press','select','count','equals'].includes(op) ? 4 : 3), c.id + ' invalid step size')
+      assert(s.length === (['fill','press','select','count','equals','contains','value'].includes(op) ? 4 : 3), c.id + ' invalid step size')
+      if (op === 'contains') assert(value.trim(), c.id + ' expected text is empty')
       if (op === 'count') assert(/^\d+$/.test(value), c.id + ' invalid count')
     }
-    assert(['visible','count','equals','focused','disabled','fits'].includes(c.steps.at(-1)[0]), c.id + ' end with a positive assertion')
+    assert(['visible','count','equals','focused','disabled','fits','reply','contains','enabled','checked','value'].includes(c.steps.at(-1)[0]), c.id + ' end with a positive assertion')
   }
   return plan
 }
@@ -52,8 +58,35 @@ async function step(page, s, info, index) {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
     return
   }
+  if (op === 'inventory') {
+    // Opt in only on sanitised fixtures. Never collect form values, URLs or cookies.
+    const entries = await page.locator('button,a[href],input,select,textarea,summary,[role],[tabindex],[contenteditable=true]').evaluateAll(nodes =>
+      nodes.filter(n => n.getClientRects().length && getComputedStyle(n).visibility === 'visible' && n.type !== 'hidden')
+        .map(n => ({
+          tag:n.localName, role:n.getAttribute('role'), type:n.getAttribute('type'),
+          label:(n.getAttribute('aria-label') || n.labels?.[0]?.innerText ||
+            (n.matches('button,a,summary') ? n.innerText : '') || '').trim().slice(0,90),
+          disabled:n.matches(':disabled,[aria-disabled=true]')
+        })))
+    return info.attach('controls-' + index, {body:Buffer.from(JSON.stringify(entries,null,2)), contentType:'application/json'})
+  }
+  if (op === 'reply') {
+    const messages = page.getByTestId(name)
+    const turn = Number(value)
+    await expect(messages).toHaveCount(turn, {timeout:30000})
+    const latest = messages.nth(turn - 1)
+    await expect(latest).toBeVisible()
+    await expect(latest).toHaveText(s[4], {timeout:30000})
+    return
+  }
   const el = target(page, by, name)
   switch (op) {
+    case 'hover': return el.hover()
+    case 'uncheck': return el.uncheck()
+    case 'checked': return expect(el).toBeChecked()
+    case 'enabled': return expect(el).toBeEnabled()
+    case 'value': return expect(el).toHaveValue(value)
+    case 'contains': return expect(el).toContainText(value)
     case 'fill': return el.fill(value)
     case 'click': return el.click()
     case 'press': return el.press(value)

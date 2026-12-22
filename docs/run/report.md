@@ -2,9 +2,12 @@
 
 Local release files and ledger CLI
 
-Build **39eb3bd596a5aca8** · 2026-12-22 04:59 UTC
+Build **ff807567efa9666e** · 2026-12-22 05:15 UTC
 
 Executed 8 of 8 planned cases on this build. 8 pass · 0 fail · 0 blocked · 0 flaky · 0 pending
+
+Focused checks only. Full application coverage was not evaluated.
+
 
 ## Release risks and coverage gaps
 
@@ -50,7 +53,7 @@ Review evidence against the original product inventory.
 
 **Expected** Safe paths, no duplicates or CRC errors
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q01 · pass · 11 unique files, CRCs valid · output.txt line 3
+- ff807567efa9666e · 20261222T051502Z-Q01 · pass · 11 unique files, CRCs valid · output.txt line 3
 
 ### Q02 · Release vs source
 
@@ -58,7 +61,7 @@ Review evidence against the original product inventory.
 
 **Expected** Every member matches the source tree
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q02 · pass · 11/11 byte-identical · output.txt line 4
+- ff807567efa9666e · 20261222T051502Z-Q02 · pass · 11/11 byte-identical · output.txt line 4
 
 ### Q03 · Reference links
 
@@ -66,7 +69,7 @@ Review evidence against the original product inventory.
 
 **Expected** All local guides are linked from SKILL.md
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q03 · pass · 8/8 guides linked · output.txt line 5
+- ff807567efa9666e · 20261222T051502Z-Q03 · pass · 8/8 guides linked · output.txt line 5
 
 ### Q04 · Standalone Python
 
@@ -74,7 +77,7 @@ Review evidence against the original product inventory.
 
 **Expected** Embedded Python parses to the same tree
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q04 · pass · Syntax trees match · output.txt line 6
+- ff807567efa9666e · 20261222T051502Z-Q04 · pass · Syntax trees match · output.txt line 6
 
 ### Q05 · Standalone JS
 
@@ -82,7 +85,7 @@ Review evidence against the original product inventory.
 
 **Expected** Embedded JavaScript matches the runner
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q05 · pass · Source text matches · output.txt line 7
+- ff807567efa9666e · 20261222T051502Z-Q05 · pass · Source text matches · output.txt line 7
 
 ### Q06 · Playwright syntax
 
@@ -90,7 +93,7 @@ Review evidence against the original product inventory.
 
 **Expected** Node accepts the browser script
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q06 · pass · node --check exited 0 · output.txt line 8
+- ff807567efa9666e · 20261222T051502Z-Q06 · pass · node --check exited 0 · output.txt line 8
 
 ### Q07 · First run
 
@@ -98,7 +101,7 @@ Review evidence against the original product inventory.
 
 **Expected** Init creates an empty ledger
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q07 · pass · New ledger, exit 0 · output.txt line 9
+- ff807567efa9666e · 20261222T051502Z-Q07 · pass · New ledger, exit 0 · output.txt line 9
 
 ### Q08 · Overwrite guard
 
@@ -106,6 +109,6 @@ Review evidence against the original product inventory.
 
 **Expected** Init refuses to replace existing data with exit 2
 
-- 39eb3bd596a5aca8 · 20261222T045952Z-Q08 · pass · File unchanged, exit 2 · output.txt line 10
+- ff807567efa9666e · 20261222T051502Z-Q08 · pass · File unchanged, exit 2 · output.txt line 10
 
 This checks recorded outcomes only. Verify evidence, missing surfaces and exclusions independently.

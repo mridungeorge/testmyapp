@@ -1,0 +1,15 @@
+{
+  "scope":"Local assistant, synthetic catalogue",
+  "build":"candidate-01",
+  "surfaces":[
+    {"id":"desk","target":"web","client":"Chromium desktop","role":"member",
+     "screen":"Assistant","actions":["Start a thread","Send","Stop","Retry","Open history"],
+     "states":["New","Streaming","Complete","Failed"],
+     "journeys":["Ask about a seeded product, correct the quantity, save and reopen the thread"],
+     "features":["accounts","chat","stream","history","retrieval","tools","api","storage"]},
+    {"id":"phone","target":"native","client":"Android emulator","role":"member",
+     "screen":"Voice assistant","actions":["Dictate","Stop audio"],"states":["Permission denied","Recording"],
+     "journeys":["Dictate a question and switch to text after cancelling playback"],
+     "features":["chat","voice"]}
+  ]
+}

@@ -46,3 +46,17 @@ test('a saved draft survives reload exactly once', async ({ page }) => {
 ```
 
 Add a separate failed-save case using an approved local fake. Verify no false success, input preservation, retry and one persisted result. Reset disposable data through the test harness. Run representative browser engines when supported. Keep each screenshot baseline tied to its OS, browser, font set, viewport and state. Compare like with like. Preserve failing screenshots and require review for intentional visual changes.
+
+## Screen-by-screen execution
+
+Build the inventory from both the project and the running product. Start with a fresh role, visit the entry point and walk every safe branch. Repeat after signing in, opening a record, expanding overflow menus, switching tabs, choosing filters, entering an invalid value, encountering an error and changing a permitted setting. Observe new controls after each transition, including content inside dialogs, frames, virtualised lists and native sheets. Track visited screen, role, state and client together. Never blindly click everything, especially live controls with external effects.
+
+For each action, capture where focus started, which labelled control was used, what appeared and what persisted. Check mouse or touch and keyboard activation where applicable. Verify validation messages, enabled and disabled states, navigation, cancellation, repeated activation and back behaviour. Compare full and compact layouts with long values. Include each expected upload, download, print preview, notification or handoff using isolated fixtures. Confirm count, file contents, state and recipient in a test sink. Log unsupported hardware or risky actions as blocked.
+
+## Chat from screen to outcome
+
+Use an isolated conversation and a known test dataset. For example, give two synthetic branches different stock levels. Ask for one branch, follow up with a changed date or branch, and compare both responses with independent fixture calculations. Follow links and citations. Use the actual composer, send button, keyboard shortcut, retry and stop controls. Check the final answer after completion. A prompt echo or partial stream cannot satisfy the assertion.
+
+Verify context after a correction, a new conversation, account change and app restart. Test attachments, Markdown, tables, charts, copy, export, feedback, edit, history, deletion of disposable threads and voice controls if present. Check accessible announcements and scrolling while messages stream. Simulate timeout or rejection in an approved local test double. Verify retained input, recovery and exactly one completed response after retry. Distinguish simulated recovery from a real model reply.
+
+For any tool action, record the user intent, permitted scope, preview, confirmation, cancellation, expected parameters, service result, independent readback and audit record. Compare the same operation through a normal non-chat screen when possible. A model claiming success is insufficient. Check the tool's ordinary policy tests and privacy constraints. Never send customer records, credentials or a live business action as a test.

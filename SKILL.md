@@ -1,6 +1,6 @@
 ---
 name: test-my-app
-description: Run hands-on end-to-end QA for a whole app or change. Use for pre-launch testing, vibe-coded app audits, browser or desktop walkthroughs, missing flows, AI slop, UI and UX, accessibility, defensive security, data integrity, AI behaviour, regression tests, bug fixing and release readiness. Supports web, mobile, desktop, API, CLI and mixed projects. Produces a coverage ledger, reproducible findings and a verified retest or a precise fix brief.
+description: Run hands-on end-to-end QA for a whole app or change. Use for pre-launch testing, vibe-coded app audits, browser or desktop walkthroughs, missing flows, AI slop, UI and UX, accessibility, defensive security, data integrity, AI chat, multi-turn agent actions, regression tests, bug fixing and release readiness. Supports web, mobile, desktop, API, CLI and mixed projects. Produces a coverage ledger, reproducible findings and a verified retest or a precise fix brief.
 ---
 
 # Test My App
@@ -27,6 +27,16 @@ Accept the user's natural wording or these options. Default to a full audit. Com
 
 Read [execution strategy](references/strategy.md) for every substantive run. Identify the host and actual tools before assigning work. For Claude, follow its section on the Code tab, local skills and subagents. Resolve resources relative to this SKILL.md.
 
+## Require end-to-end evidence
+
+Treat an unqualified "test the app" request as full. For full and release runs use the [product map and strict checks](references/ledger.md) and the [screen and chat procedures](references/hands-on.md). A package audit, source review, test listing or existing green suite alone cannot clear an application. Do not substitute a demonstration app for the requested target.
+
+1. Discover every accessible client, role, screen, nested menu, dialog, action, state, service and feature. Cross-check code, product promises and actual runtime controls. Include unavailable clients and hidden or unfinished paths as explicit gaps. Use the supplied budget and safety limits. Keep discovering and testing until all mapped items have a disposition.
+2. Build the map yourself. Generate cases with the bundled qa.py plan command. Write independent expected results before executing. Preserve a baseline copy and reconcile the final inventory against it. Add new discoveries without dropping cases. Include the original failure, negative cases, neighbouring features and each workflow's final observable result.
+3. Automate every safe control in the real interface. Inspect each rendered state, keyboard interaction and visual behaviour. Trace critical journeys from the screen through service and storage to a fresh read. Compare with a separate calculation, test outbox or authorised second view. Repeat across supported devices and roles. Record blocked cases for missing tools and prerequisites. Do not bypass permissions.
+4. For each AI chat entry point run a conversation through the UI, including a follow-up, clarification, error recovery and privacy checks. Test each relevant tool, retrieval source, speech feature and confirmation path. A simulated provider cannot clear the live check. Leave it blocked if unavailable or outside the approved budget.
+5. Run the [defensive security checks](references/engineering.md) throughout, including ordinary role-policy tests, privacy, configuration and AI permissions. Preserve evidence without secrets. End full or release runs with qa.py check cases.json --full. If Python is unavailable apply the same requirements manually and disclose this. Missing proof prevents a full pass.
+
 ## Organise the work
 
 Use independent specialist passes when supported and permitted. Give each worker the build, scope, case IDs, permitted operations, relevant guide and output contract. Separate the following duties.
@@ -34,8 +44,10 @@ Use independent specialist passes when supported and permitted. Give each worker
 1. Product analyst maps promises, entry points, users, states, risks and gaps.
 2. Journey tester operates the actual UI and builds repeatable tests.
 3. Design and accessibility reviewer inspects rendered states and keyboard use.
-4. Engineering reviewer checks data, APIs, defensive controls, failures, performance and AI.
-5. One fixer owns source edits. A verifier independently replays failed cases on the new build.
+4. Engineering reviewer checks data, APIs, failures, performance and operational recovery.
+5. AI evaluator compares chat answers, citations and actual tool effects against known fixtures.
+6. Security reviewer verifies the declared controls with normal role behaviour, policy tests and configuration evidence.
+7. One fixer owns source edits. A verifier independently replays failed cases on the new build.
 
 Use separate test users and data, and a single owner for each browser session and report. Never let parallel workers mutate the same project or environment. If delegation is unavailable, run all passes sequentially and say so. Give a verifier the original contract and setup before showing the proposed fix. Ask for observed outcomes, evidence, coverage gaps and a next action from each pass. Resolve disagreements by reproducing them.
 
@@ -60,4 +72,4 @@ Use separate test users and data, and a single owner for each browser session an
 
 ## Report
 
-Lead with a release recommendation for the stated scope, its strongest reason and the next action. Give the build, tested clients, roles, exact executed and planned counts, unresolved risks, evidence, changed files and commands to repeat. Include the case ledger, prioritised work orders, before/after results and remaining gaps. Distinguish missing product requirements from optional improvements. Use the stricter of the ledger and judgement. Never extrapolate passing samples to all features, all devices, security certification or production readiness. For repeated use, leave project-specific fast smoke checks and a fuller regression command when edits are authorised.
+Start with the actual target and scope. Summarise screens, controls, states, roles, journeys, AI and security checks with counts for passed, failed, blocked and pending. Distinguish real model use, test doubles and unavailable devices. Give a release recommendation for the stated scope, its strongest reason and the next action. Give the build, tested clients, roles, exact executed and planned counts, unresolved risks, evidence, changed files and commands to repeat. Include the case ledger, prioritised work orders, before/after results and remaining gaps. Distinguish missing product requirements from optional improvements. Use the stricter of the ledger and judgement. Never extrapolate passing samples to all features, all devices, security certification or production readiness. For repeated use, leave project-specific fast smoke checks and a fuller regression command when edits are authorised.

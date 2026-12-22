@@ -13,12 +13,12 @@ Archive:  test-my-app.zip
   inflating: .claude/skills/test-my-app/SKILL.md
   inflating: .claude/skills/test-my-app/references/sources.md
   inflating: .claude/skills/test-my-app/references/strategy.md
-  inflating: .claude/skills/test-my-app/references/coverage.md
   inflating: .claude/skills/test-my-app/references/ledger.md
   inflating: .claude/skills/test-my-app/references/hands-on.md
+  inflating: .claude/skills/test-my-app/references/engineering.md
+  inflating: .claude/skills/test-my-app/references/coverage.md
   inflating: .claude/skills/test-my-app/references/browser-runner.md
   inflating: .claude/skills/test-my-app/references/product-quality.md
-  inflating: .claude/skills/test-my-app/references/engineering.md
   inflating: .claude/skills/test-my-app/scripts/qa.py
   inflating: .claude/skills/test-my-app/scripts/journeys.spec.cjs
 exit 0
@@ -34,12 +34,12 @@ Archive:  test-my-app.zip
   inflating: .claude/skills/test-my-app/SKILL.md
   inflating: .claude/skills/test-my-app/references/sources.md
   inflating: .claude/skills/test-my-app/references/strategy.md
-  inflating: .claude/skills/test-my-app/references/coverage.md
   inflating: .claude/skills/test-my-app/references/ledger.md
   inflating: .claude/skills/test-my-app/references/hands-on.md
+  inflating: .claude/skills/test-my-app/references/engineering.md
+  inflating: .claude/skills/test-my-app/references/coverage.md
   inflating: .claude/skills/test-my-app/references/browser-runner.md
   inflating: .claude/skills/test-my-app/references/product-quality.md
-  inflating: .claude/skills/test-my-app/references/engineering.md
   inflating: .claude/skills/test-my-app/scripts/qa.py
   inflating: .claude/skills/test-my-app/scripts/journeys.spec.cjs
 exit 0
