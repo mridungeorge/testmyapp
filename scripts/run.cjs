@@ -425,7 +425,7 @@ async function run(cfg, dir) {
     const attach = (suffix,data) => { const name = item.id + '-' + suffix; save(name,data); row.attachments.push(name) }
     let sent
     const ctx = {cfg,item,dir,row,attach,queue:(reason,detail)=>queue(item.id,reason,detail),
-      need,verify,local,origin,bound,word,grade,secret,Blocked,Mismatch,sessions,external:new Map(),net:[],assets:new Set(),leaks:[]}
+      need,verify,local,origin,bound,word,grade,secret,Blocked,Mismatch,sessions,external:new Map(),net:[],assets:new Set(),leaks:[],troubles:new Map()}
     // Signed-in API calls reuse the role's browser session. Header values come from the environment.
     ctx.state = name => { need(cfg.roles && Object.hasOwn(cfg.roles,name),'Unknown role'); return require('./web.cjs').stateFor(ctx,name) }
     ctx.cookie = async name => {
@@ -607,7 +607,29 @@ async function retest(cfg, previous, dir) {
   console.log(summary.decision)
   return summary
 }
+// For redesigns and refactors: every case that passed before must pass now, with the same definition.
+function compare(beforeDir, afterDir, out) {
+  const read = d => JSON.parse(fs.readFileSync(path.join(d,'results.json'),'utf8'))
+  const before = read(beforeDir), after = read(afterDir), now = new Map(after.results.map(r => [r.id,r]))
+  need(before.build !== after.build,'Compare two builds. Both runs name the same one')
+  const cases = before.results.map(b => {
+    const a = now.get(b.id), good = b.state === 'pass'
+    const status = !a ? 'missing' : b.contract !== a.contract ? 'check changed' : a.state === 'pass' ? (good ? 'still passing' : 'now passing') :
+      good ? 'broken' : 'failing before and after'
+    return {id:b.id,before:b.state,after:a?.state || 'not run',status}
+  })
+  const bad = cases.filter(c => ['broken','missing','check changed'].includes(c.status))
+  const summary = {before:before.build,after:after.build,decision:bad.length ? 'REVIEW THE CHANGE' : 'NOTHING BROKE',cases}
+  fs.writeFileSync(out,JSON.stringify(summary,null,2)+'\n',{flag:'wx',mode:0o600})
+  for (const c of cases) if (c.status !== 'still passing') console.log(c.status.toUpperCase(),c.id)
+  console.log(summary.decision)
+  return summary
+}
 async function main(args) {
+  if (args.length===4 && args[0]==='compare') {
+    process.exitCode = compare(args[1],args[2],args[3]).decision === 'NOTHING BROKE' ? 0 : 1
+    return
+  }
   if (args.length===2 && args[0]==='ingest') {
     const r = ingest(args[1])
     console.log(r.observed.length+' observed, '+r.pending.length+' pending')
@@ -625,9 +647,9 @@ async function main(args) {
   let cfg, dir
   if (args.length>=4 && args[0]==='explore' && args[3]==='--sandbox') {
     dir=args[2]
-    const flags = {'--resume':[],'--path':[],'--allow-origin':[],'--stub-origin':[],'--depth':[],'--budget':[],'--engine':[],'--viewport':[],'--routes':[],'--forms':[],'--hosted':[]}
+    const flags = {'--resume':[],'--expect-error':[],'--path':[],'--allow-origin':[],'--stub-origin':[],'--depth':[],'--budget':[],'--engine':[],'--viewport':[],'--routes':[],'--forms':[],'--hosted':[]}
     for (let i=4;i<args.length;i+=2) {
-      need(Object.hasOwn(flags,args[i]) && word(args[i+1]),'Use --path, --routes, --depth, --budget, --engine, --viewport, --forms, --hosted, --allow-origin or --stub-origin with a value')
+      need(Object.hasOwn(flags,args[i]) && word(args[i+1]),'Use --path, --expect-error STATUS:/path, --routes, --depth, --budget, --engine, --viewport, --forms, --hosted, --allow-origin or --stub-origin with a value')
       flags[args[i]].push(args[i+1])
     }
     for (const file of flags['--routes']) flags['--path'].push(...fs.readFileSync(file,'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('/')))
@@ -636,7 +658,12 @@ async function main(args) {
       need(m,'Give a viewport as WIDTHxHEIGHT')
       return ['w'+m[1],Number(m[1]),Number(m[2])]
     }) : [['desktop',1366,768],['phone',390,844]]
-    const extra = {...(flags['--resume'].length ? {resumeFrom:flags['--resume'].at(-1)} : {}),...(flags['--engine'].length ? {engine:flags['--engine'].at(-1)} : {}),...(flags['--forms'].length ? {forms:flags['--forms'].at(-1)} : {})}
+    const expected = flags['--expect-error'].map(v => {
+      const m = /^([45]\d\d):(\/.*)$/.exec(v)
+      need(m,'Give an expected error as STATUS:/path')
+      return {status:Number(m[1]),path:m[2]}
+    })
+    const extra = {...(expected.length ? {expectErrors:expected} : {}),...(flags['--resume'].length ? {resumeFrom:flags['--resume'].at(-1)} : {}),...(flags['--engine'].length ? {engine:flags['--engine'].at(-1)} : {}),...(flags['--forms'].length ? {forms:flags['--forms'].at(-1)} : {})}
     const number = k => flags[k].length ? Number(flags[k].at(-1)) : undefined
     const depth = number('--depth'), budget = number('--budget')
     const paths = flags['--path'].length ? flags['--path'] : ['/']
@@ -660,4 +687,4 @@ if (require.main===module) main(process.argv.slice(2)).catch(e=>{
   console.error(e instanceof Blocked ? e.message : e.code==='EEXIST' ? 'Use a fresh output directory' : 'Invalid JSON, output path or setup')
   process.exitCode=2
 })
-module.exports = {grade,validate,local,run,preflight,secret,draft,ingest,retest,Blocked,Mismatch}
+module.exports = {grade,validate,local,run,preflight,secret,draft,ingest,retest,compare,Blocked,Mismatch}

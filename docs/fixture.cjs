@@ -46,7 +46,7 @@ async function start() {
     // Extra synthetic pages for runner checks. None are linked from the home page.
     const route=req.url.split('?')[0]
     const page=(body,status=200)=>{res.statusCode=status;res.setHeader('content-type','text/html')
-      res.end('<!doctype html><html lang="en"><title>Fixture</title><meta name="viewport" content="width=device-width, initial-scale=1">'+body+'</html>')}
+      res.end('<!doctype html><html lang="en"><meta charset="utf-8"><title>Fixture</title><meta name="viewport" content="width=device-width, initial-scale=1">'+body+'</html>')}
     const who=revoked ? undefined : (req.headers.cookie||'').split(/; */).find(c=>c==='sid=fixture' || c==='sid=other')
     const signed=Boolean(who)
     const escape=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
@@ -71,13 +71,13 @@ async function start() {
       try { other=new URL(new URL(req.url,'http://localhost').searchParams.get('o')).origin } catch {}
       return page('<h1>External</h1><link rel="stylesheet" href="'+other+'/x.css">')
     }
-    if(route==='/login' && req.method==='GET') return page('<h1>Sign in</h1><form method="post" action="/login"><label>User<input name="u"></label><label>Password<input type="password" name="p"></label><button>Sign in</button></form>')
+    if(route==='/login' && req.method==='GET') return page('<h1>Sign in</h1><form method="post" action="'+escape(req.url)+'"><label>User<input name="u"></label><label>Password<input type="password" name="p"></label><button>Sign in</button></form>')
     if(route==='/login' && req.method==='POST'){
       let form=''
       for await(const chunk of req) form+=chunk
       const given=new URLSearchParams(form).get('p')
       if(!['fixture-pass','fixture-other'].includes(given)) return page('<h1>Sign in</h1><p>Invalid details</p>',401)
-      res.statusCode=303;res.setHeader('set-cookie',(given==='fixture-pass'?'sid=fixture':'sid=other')+'; Path=/'+(given==='fixture-pass'?'; HttpOnly; SameSite=Lax':''));res.setHeader('location','/account');return res.end()
+      res.statusCode=303;res.setHeader('set-cookie',(given==='fixture-pass'?'sid=fixture':'sid=other')+'; Path=/'+(query.get('samesite')==='none'?'; HttpOnly; Secure; SameSite=None':given==='fixture-pass'?'; HttpOnly; SameSite=Lax':''));res.setHeader('location','/account');return res.end()
     }
     if(route==='/account'){
       if(signed) return page('<h1>Account</h1><p>Welcome</p>')
@@ -89,6 +89,19 @@ async function start() {
       'del.onclick=async()=>{if(confirm("Delete this todo?")){await fetch("/todo",{method:"DELETE"});out.textContent="Deleted"}else out.textContent="Kept"}</script>')
     if(route==='/todo' && req.method==='DELETE'){ todos=0; return json({count:todos}) }
     if(route==='/todo-count') return json({count:todos})
+    // The look many generated pages share, and the same content set plainly.
+    if(route==='/slop') return page('<style>body{background:#0b0b14;color:#fff;font:16px sans-serif}.hero{padding:2rem;background:linear-gradient(135deg,#6366f1,#a855f7,#ec4899)}'+
+      '.up{text-transform:uppercase;letter-spacing:.15em;font-size:12px}.pill{display:inline-block;border-radius:99px;padding:4px 12px;border:1px solid #a855f7}'+
+      '.g{background:linear-gradient(90deg,#60a5fa,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}.row{display:flex;gap:1rem}.row div{flex:1;padding:1rem;box-shadow:0 0 30px rgba(139,92,246,.6)}'+
+      '@keyframes pulse{50%{opacity:.5}}.p{animation:pulse 2s infinite}</style><div class="hero"><span class="pill">✨ Introducing 2.0</span><h1 class="g">Supercharge your workflow</h1><p>Trusted by 10,000+ teams</p><button class="p">🚀 Get started</button></div>'+
+      '<p class="up">Features</p><p class="up">Pricing</p><p class="up">About us</p><div class="row"><div>⚡<h3>Fast</h3><p>Seamless speed</p></div><div>🔒<h3>Secure</h3><p>Robust safety</p></div><div>🎨<h3>Pretty</h3><p>Effortless style</p></div></div>')
+    if(route==='/fade') return page('<style>@keyframes in{from{opacity:.05}}@keyframes spin{to{rotate:360deg}}main{animation:in 1.2s both}i{display:inline-block;animation:spin 1s infinite linear}</style><main><h1>Arrivals</h1><p>Fades in, then reads clearly.</p></main><i aria-hidden="true">o</i><p id="js" style="opacity:.05">Faded in by a script</p><script>let o=.05;const t=setInterval(()=>{o=Math.min(1,o+.04);js.style.opacity=o;if(o===1)clearInterval(t)},110)</script>')
+    if(route==='/plain') return page('<style>body{font:16px sans-serif;margin:2rem}.bar{background:linear-gradient(#f4f1ea,#ebe6da);padding:1rem}button{background:#5b21b6;color:#fff}details p{padding:1rem}</style><div class="bar"><h1>Delivery notes for the Preston depot</h1></div>'+
+      '<p>Forty-two notes are waiting for a signature.</p><button>Open the first note</button><div style="position:relative;height:40px"><button style="position:absolute">Shown now</button><button style="position:absolute;opacity:0">Shown later</button></div><details><summary>Older notes</summary><p><a href="/plain">Notes from May</a></p></details>')
+    // A page like a real one: shared navigation, one failing background request, screen-reader text and a long list.
+    if(route.startsWith('/busy')) return page('<nav><a href="/busy">Home</a> <a href="/busy/a">Reports</a> <a href="/busy/b">Team</a> <a href="#main">Skip to content</a></nav><h1 id="main">Busy '+escape(route)+'</h1>'+
+      '<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Read by screen readers only</span>'+
+      (route==='/busy'?[1,2,3,4,5,6].map(n=>'<p><a href="/busy/item/'+n+'">Item '+n+'</a></p>').join(''):'')+'<script>fetch("/api/none")</script>')
     if(route==='/spa') return page('<h1>Workspace</h1><button id="d">Dashboard</button><button id="r">Reports</button><div id="v"></div><script>'+
       'd.onclick=()=>{history.pushState({},"","/spa/dashboard");v.innerHTML="<h2>Dashboard</h2>"};'+
       'r.onclick=()=>{history.pushState({},"","/spa/reports");v.innerHTML="<h2>Reports</h2><button id=y>Sync now</button>";y.onclick=()=>fetch("/save",{method:"POST",body:JSON.stringify({title:"sync"})})}</script>')

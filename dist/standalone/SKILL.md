@@ -25,6 +25,7 @@ Accept the user's natural wording or these options. Default to a full audit. Com
 - **smoke** checks startup, one core path, a critical failure and recovery, and any changed high-risk interaction. Limit the decision to this sample.
 - **full** covers the declared product inventory across all applicable layers. **release** adds a clean candidate build, operational checks and a scoped launch decision.
 - **changed** follows the diff through callers, shared components, storage and dependent screens. Include a baseline smoke test. **retest** reproduces earlier failures and affected neighbours. Retain original expectations.
+- **unslop** measures the signs of a generic AI design on each main screen and proposes a direction. With fix, it repairs the look and then proves with the compare command that every journey which passed before still passes. Follow the repair section in **product quality** (product-quality).
 - **fix** enables local repairs and durable tests. A request to test or review alone does not grant permission to edit product code.
 
 Read **execution strategy** (strategy) for every substantive run. Identify the host and actual tools before assigning work. For Claude, follow its section on the Code tab, local skills and subagents. All guides and all helper scripts are inside this document. Read the relevant sections below. If a helper is needed, copy every named code block from Embedded helpers verbatim into a fresh private scripts directory, each under the file name in its heading, and use that absolute path. Never overwrite an existing file. If execution is unavailable use the equivalent manual procedure and disclose limitations.
@@ -235,6 +236,21 @@ Assess the product against its users and design system. A common pattern alone i
 - Inspect first use, empty, typical, dense, loading, partial, error, recovery, success, disabled, hover, selected, focus and confirmation states. Use dark mode, reduced motion, localisation and right-to-left where supported. Look for clipped dialogs, horizontal drift, charts without units, scroll traps, jumping content, low contrast and hidden actions.
 - Complete the main task by keyboard alone. Check logical ordering, visible unobscured focus, escape, return focus, skip navigation, labels, errors, live status, headings and meaningful alternatives. Check target spacing, accessible sign-in and alternatives to dragging. Use an available screen reader for a real task or mark it unverified. Inspect native accessibility settings where relevant.
 - Run axe-core or the project's accessibility suite in important interactive states where available. Triage incomplete findings manually. Use WCAG 2.2 AA as a web review baseline, accounting for exceptions. Check ordinary text contrast of 4.5 to 1, large text and qualifying UI boundaries of 3 to 1, and minimum target size of 24 by 24 CSS pixels or qualifying spacing or exceptions. Measure before assigning a failure. Avoid compliance claims.
+
+## Repair a generic AI look
+
+Use this when the user asks for a redesign, an "unslop" or a fix for AI slop. The run audits by default. Edit only when the user has authorised fixes. Never claim to know who or what made a design.
+
+1. **Measure.** Run ["audit","slop"] on each main screen at desktop and phone width, or read the explorer's finding. It looks for ten signs: purple or blue-to-pink gradients, gradient text, coloured glows, emoji used as icons, small tracked capitals, a badge above the headline, three matching icon cards, endless decorative motion, hype words and unsourced popularity claims. One or two signs are advice. Three or more on one screen fail the audit. A brand may use any of them on purpose, so ask before removing something that belongs to an established identity.
+2. **Record what works.** Before any edit, run the full plan for every working journey and keep that directory. Add a snapshot step for each screen that must not change. Note links, fields, form names and handlers.
+3. **Agree a direction.** State what the product does and for whom, two or three concrete words for its character, one accent colour with its job, and the one element on the screen that should stand out. Take these from the product and its existing brand. Show the findings and the direction, then wait for a yes unless the user has already said to go ahead.
+4. **Repair in this order.** Spacing and grouping, then colour, icons, wording, type, layout, and motion last. Replace a sign with something specific to this product: its real screen, its own data, its own nouns. Taking decoration away and stopping there gives another template.
+5. **Do not invent proof.** Ask for the source of customer counts, ratings, logos and quotes. Remove what has none, or leave a marked gap. Keep prices, legal text and consent wording exactly as they were.
+6. **Prove nothing broke.** Give the new build a new name, run the same plan and then `node "$RUN" compare before-01 after-01 compare-01.json`. It fails if a case that passed now fails, is missing or had its check changed. Rerun the slop, names, overlap and clipped audits, axe and phone width. Show both screens side by side.
+
+If the user has the Hallmark or Unslop skill installed, let it lead steps 3 and 4 and keep steps 1, 2, 5 and 6 here. Do not install either one without asking.
+
+This section and the slop audit are this project's own wording and code. They were informed by [Hallmark](https://github.com/nutlope/hallmark) (MIT, Hallmark contributors) and [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky, [@heydamir](https://x.com/heydamir) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), signs selected, reworded and turned into measurements).
 
 ## Look for generic or unfinished work
 
@@ -506,7 +522,7 @@ Use these plan fields when the app needs them. Each is off until the plan sets i
 | ["drag","testid","card","done"] | Drags one element onto another. Both use the same selector type |
 | ["keys","Control+K"] | Presses a key or chord |
 | ["frame","/embed"] and ["frame","main"] | Sends the following steps into a same-origin iframe, by its src path, and back |
-| ["audit","names"] | Fails on a finding of that kind: names, placeholders, filler, overlap, targets or clipped |
+| ["audit","names"] | Fails on a finding of that kind: names, placeholders, filler, overlap, targets, clipped or slop. The slop audit fails on three or more signs of a generic AI design |
 | ["sourced","testid","revenue","/api/stats"] | Fails unless the visible value appears in a response from that path during the case |
 | ["axe"] | Runs the WCAG 2.2 A and AA rules of axe-core. Serious and critical findings fail. Needs axe-core installed |
 | ["tabOrder","equals","Email,Password,Sign in"] | Presses Tab and compares the names of the focused controls |
@@ -524,8 +540,10 @@ Every web case and exploration scans the pages, scripts and API responses it loa
 - The explorer tries every button outside a form that is not named like a write. Writes are aborted at the network layer, and a control that attempts one is queued as "Control sends a write". Views reached through client-side routing are recorded with their route.
 - Each screen is audited for controls without an accessible name, placeholder-only labels, placeholder or unfinished content, overlapping controls, small touch targets on narrow screens and clipped text. Frames and canvases are listed, because the DOM pass cannot see inside a third-party frame or a canvas.
 - A link that lands on an error page, a readable /.env or /.git/config, and a secret in client code each fail the exploration after it has finished the rest.
+- A failing background request, console error or page error is reported once with the number of screens it appeared on, and exploration goes on. Add --expect-error 503:/api/path for a service you have not connected.
+- Each address is followed once, before buttons and fields. Links to a section of the same page are skipped. Lists such as /orders/1, /orders/2 are sampled three times, and the rest are counted.
 - With forms set to validate (the --forms validate flag), each form is submitted empty and then with an invalid email. The explorer reports a form that tries to send either. It never submits valid data and never fills password or payment fields.
-- Flags after --sandbox: --path and --routes FILE (one path per line), --viewport WIDTHxHEIGHT, --engine, --depth, --budget, --forms, --hosted yes, --allow-origin and --stub-origin. The phone pass uses the Pixel 7 profile.
+- Flags after --sandbox: --path and --routes FILE (one path per line), --expect-error STATUS:/path, --viewport WIDTHxHEIGHT, --engine, --depth, --budget, --forms, --hosted yes, --allow-origin and --stub-origin. The phone pass uses the Pixel 7 profile.
 - `node "$RUN" draft discovery-01 draft-01` writes product.draft.json and plan.draft.json from an exploration. Both carry draft: true and TODO markers and are refused until a reviewer fills them. Set the build, confirm the sandbox, add allowWrites only if clicks are safe there, and turn each todo entry into a case with an expected result.
 
 ## Access, security, load and API depth
@@ -550,7 +568,7 @@ Every web case and exploration scans the pages, scripts and API responses it loa
 ```
 
 - **Sweep.** Opens each path signed in and then as an anonymous visitor. It fails when the anonymous visit lands on the same page with nearly the same text, shows a marker, or when an API route answers 2xx.
-- **Security checks.** headers looks for a Content-Security-Policy without inline scripts, nosniff, frame protection, a referrer policy and HSTS on https. cookies checks the role's session cookies for HttpOnly, Secure on https and an explicit SameSite=None. cors sends a foreign Origin. reflect sends a marker with markup in one query parameter. ratelimit posts wrong synthetic credentials and expects a 429 or 423. idor reads one role's object as another role. List a rule under skip to accept it. Findings carry an OWASP ASVS reference and are written to SARIF. These are passive checks on your own sandbox. They are not a penetration test.
+- **Security checks.** headers looks for a Content-Security-Policy without inline scripts, nosniff, frame protection, a referrer policy and HSTS on https. cookies checks the role's session cookies for HttpOnly, Secure on https and an explicit SameSite=None. cors sends a foreign Origin. reflect sends a marker with markup in one query parameter. ratelimit posts wrong synthetic credentials and expects a 429 or 423. It tries 30 times unless you set attempts (up to 100), so a higher limit is reported as not reached. idor reads one role's object as another role. List a rule under skip to accept it. Findings carry an OWASP ASVS reference and are written to SARIF. These are passive checks on your own sandbox. They are not a penetration test.
 - **API depth.** schema checks type, required, properties, items and enum. then runs follow-up requests in order and can use a value from the previous response with {{last.field}}. load sends up to 2000 GET requests to a loopback origin and reports the median, the 95th percentile and the error rate.
 
 ## Chat depth
@@ -559,6 +577,7 @@ Chat cases accept format "anthropic" (the reply is read from content.0.text) and
 
 ## Retests, host observations and reports
 
+- `node "$RUN" compare before-01 after-01 compare-01.json` checks a redesign or refactor. Both runs use the same plan on two builds. It fails if a case that passed before is now failing, missing or defined differently.
 - `node "$RUN" retest plan.json evidence-01 retest-01` reruns every failed, blocked or unverified case, and the cases named in their neighbours list, twice. The plan must name a new build. A case is fixed only when both runs pass. One pass is flaky. A case whose definition changed since the failing run is reported as contract changed until it carries a contractChangeReason.
 - A computer case writes a handoff file that states what to record. Save the observation and the screenshots in the run directory, then run `node "$RUN" ingest evidence-01`. It accepts an observation only with a verdict, the steps taken, a reviewer and a PNG taken after the handoff. Record the result in the ledger as a manual observation.
 - Every run writes report.html (self-contained, with screenshots), junit.xml, findings.sarif and manifest.json beside results.json. `node "$RUN" doctor` reports the runner, Playwright and axe-core versions and launches Chromium once.
@@ -578,7 +597,7 @@ Chat cases accept format "anthropic" (the reply is read from content.0.text) and
 
 ## Further security, chat and desktop checks
 
-- **Security.** csrf sends the role's session cookie with a foreign Origin to the request you name and expects a refusal. logout calls your sign-out route and then expects the old cookie to be refused on the protected path. It signs the role in again for later cases. deps runs npm audit in the project directory you name and fails on high or critical advisories in production dependencies. It needs a lockfile and network access.
+- **Security.** csrf sends the role's session cookie with a foreign Origin to the request you name and expects a refusal. If the server accepts it but the cookie is SameSite Lax or Strict, a browser would not have sent that cookie, so the result is a follow-up and not a failure. logout calls your sign-out route and then expects the old cookie to be refused on the protected path. It signs the role in again for later cases. deps runs npm audit in the project directory you name and fails on high or critical advisories in production dependencies. It needs a lockfile and network access.
 - **Chat.** request gives a custom body with {{messages}}, {{last}} and {{thread}} placeholders, and thread names the response field that carries a thread ID into the next turn. cancelAfterMs on a streamed turn aborts the reply and then requires a readback that proves nothing was changed. A hosted judge is set with judge.provider "anthropic", a model and keyEnv. It needs allowLiveModel, sends only the answer, the facts and the sources, uses temperature 0 and stops at judge.budget calls (default 20). It has been tested against a local double only, so confirm one verdict by hand before relying on it.
 - **Desktop.** The electron driver starts the app from its main file and runs the same steps against the first window. It needs allowDevice, the electron package and a display (xvfb-run on a server). Add "args":["--no-sandbox"] when running as root in a container. Other desktop frameworks still go through a computer case and the ingest command.
 - **Native walk.** An Appium exploration with walk set to a number taps that many safely named controls, records what appears and goes back.
@@ -674,7 +693,7 @@ Start with the project's actual versions and relevant documentation. Check upstr
 | How should exploration, tests and repairs cooperate? | [Playwright agents](https://playwright.dev/docs/test-agents), [gstack QA](https://github.com/garrytan/gstack) |
 | How should tests behave like users? | [Testing Library principles](https://testing-library.com/docs/guiding-principles/), [Playwright practices](https://playwright.dev/docs/best-practices), [assertions](https://playwright.dev/docs/test-assertions) |
 | How can an agent drive a browser and compare screens? | [Playwright MCP](https://github.com/microsoft/playwright-mcp), [visual comparisons](https://playwright.dev/docs/test-snapshots) |
-| What makes a product feel generic or unfinished? | [Hallmark](https://github.com/Nutlope/hallmark). Use as design inspiration, never as a universal visual rulebook |
+| What makes a product feel generic or unfinished? | [Hallmark](https://github.com/nutlope/hallmark) and [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky. Use as design inspiration, never as a universal visual rulebook |
 | Which accessibility checks need human judgement? | [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [WAI first review](https://www.w3.org/WAI/test-evaluate/preliminary/), [axe-core](https://github.com/dequelabs/axe-core), [Playwright accessibility](https://playwright.dev/docs/accessibility-testing) |
 | What about native applications? | [Appium](https://github.com/appium/appium), [Maestro](https://github.com/mobile-dev-inc/maestro), [Android UI Automator](https://developer.android.com/training/testing/other-components/ui-automator) |
 | Which defensive requirements apply? | [OWASP ASVS](https://asvs.owasp.org/), [OWASP MASVS](https://mas.owasp.org/MASVS/) |
@@ -1815,7 +1834,7 @@ async function run(cfg, dir) {
     const attach = (suffix,data) => { const name = item.id + '-' + suffix; save(name,data); row.attachments.push(name) }
     let sent
     const ctx = {cfg,item,dir,row,attach,queue:(reason,detail)=>queue(item.id,reason,detail),
-      need,verify,local,origin,bound,word,grade,secret,Blocked,Mismatch,sessions,external:new Map(),net:[],assets:new Set(),leaks:[]}
+      need,verify,local,origin,bound,word,grade,secret,Blocked,Mismatch,sessions,external:new Map(),net:[],assets:new Set(),leaks:[],troubles:new Map()}
     // Signed-in API calls reuse the role's browser session. Header values come from the environment.
     ctx.state = name => { need(cfg.roles && Object.hasOwn(cfg.roles,name),'Unknown role'); return require('./web.cjs').stateFor(ctx,name) }
     ctx.cookie = async name => {
@@ -1997,7 +2016,29 @@ async function retest(cfg, previous, dir) {
   console.log(summary.decision)
   return summary
 }
+// For redesigns and refactors: every case that passed before must pass now, with the same definition.
+function compare(beforeDir, afterDir, out) {
+  const read = d => JSON.parse(fs.readFileSync(path.join(d,'results.json'),'utf8'))
+  const before = read(beforeDir), after = read(afterDir), now = new Map(after.results.map(r => [r.id,r]))
+  need(before.build !== after.build,'Compare two builds. Both runs name the same one')
+  const cases = before.results.map(b => {
+    const a = now.get(b.id), good = b.state === 'pass'
+    const status = !a ? 'missing' : b.contract !== a.contract ? 'check changed' : a.state === 'pass' ? (good ? 'still passing' : 'now passing') :
+      good ? 'broken' : 'failing before and after'
+    return {id:b.id,before:b.state,after:a?.state || 'not run',status}
+  })
+  const bad = cases.filter(c => ['broken','missing','check changed'].includes(c.status))
+  const summary = {before:before.build,after:after.build,decision:bad.length ? 'REVIEW THE CHANGE' : 'NOTHING BROKE',cases}
+  fs.writeFileSync(out,JSON.stringify(summary,null,2)+'\n',{flag:'wx',mode:0o600})
+  for (const c of cases) if (c.status !== 'still passing') console.log(c.status.toUpperCase(),c.id)
+  console.log(summary.decision)
+  return summary
+}
 async function main(args) {
+  if (args.length===4 && args[0]==='compare') {
+    process.exitCode = compare(args[1],args[2],args[3]).decision === 'NOTHING BROKE' ? 0 : 1
+    return
+  }
   if (args.length===2 && args[0]==='ingest') {
     const r = ingest(args[1])
     console.log(r.observed.length+' observed, '+r.pending.length+' pending')
@@ -2015,9 +2056,9 @@ async function main(args) {
   let cfg, dir
   if (args.length>=4 && args[0]==='explore' && args[3]==='--sandbox') {
     dir=args[2]
-    const flags = {'--resume':[],'--path':[],'--allow-origin':[],'--stub-origin':[],'--depth':[],'--budget':[],'--engine':[],'--viewport':[],'--routes':[],'--forms':[],'--hosted':[]}
+    const flags = {'--resume':[],'--expect-error':[],'--path':[],'--allow-origin':[],'--stub-origin':[],'--depth':[],'--budget':[],'--engine':[],'--viewport':[],'--routes':[],'--forms':[],'--hosted':[]}
     for (let i=4;i<args.length;i+=2) {
-      need(Object.hasOwn(flags,args[i]) && word(args[i+1]),'Use --path, --routes, --depth, --budget, --engine, --viewport, --forms, --hosted, --allow-origin or --stub-origin with a value')
+      need(Object.hasOwn(flags,args[i]) && word(args[i+1]),'Use --path, --expect-error STATUS:/path, --routes, --depth, --budget, --engine, --viewport, --forms, --hosted, --allow-origin or --stub-origin with a value')
       flags[args[i]].push(args[i+1])
     }
     for (const file of flags['--routes']) flags['--path'].push(...fs.readFileSync(file,'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l.startsWith('/')))
@@ -2026,7 +2067,12 @@ async function main(args) {
       need(m,'Give a viewport as WIDTHxHEIGHT')
       return ['w'+m[1],Number(m[1]),Number(m[2])]
     }) : [['desktop',1366,768],['phone',390,844]]
-    const extra = {...(flags['--resume'].length ? {resumeFrom:flags['--resume'].at(-1)} : {}),...(flags['--engine'].length ? {engine:flags['--engine'].at(-1)} : {}),...(flags['--forms'].length ? {forms:flags['--forms'].at(-1)} : {})}
+    const expected = flags['--expect-error'].map(v => {
+      const m = /^([45]\d\d):(\/.*)$/.exec(v)
+      need(m,'Give an expected error as STATUS:/path')
+      return {status:Number(m[1]),path:m[2]}
+    })
+    const extra = {...(expected.length ? {expectErrors:expected} : {}),...(flags['--resume'].length ? {resumeFrom:flags['--resume'].at(-1)} : {}),...(flags['--engine'].length ? {engine:flags['--engine'].at(-1)} : {}),...(flags['--forms'].length ? {forms:flags['--forms'].at(-1)} : {})}
     const number = k => flags[k].length ? Number(flags[k].at(-1)) : undefined
     const depth = number('--depth'), budget = number('--budget')
     const paths = flags['--path'].length ? flags['--path'] : ['/']
@@ -2050,7 +2096,7 @@ if (require.main===module) main(process.argv.slice(2)).catch(e=>{
   console.error(e instanceof Blocked ? e.message : e.code==='EEXIST' ? 'Use a fresh output directory' : 'Invalid JSON, output path or setup')
   process.exitCode=2
 })
-module.exports = {grade,validate,local,run,preflight,secret,draft,ingest,retest,Blocked,Mismatch}
+module.exports = {grade,validate,local,run,preflight,secret,draft,ingest,retest,compare,Blocked,Mismatch}
 ```
 
 ### scripts/web.cjs
@@ -2082,9 +2128,10 @@ async function snapshot(page) {
     const nav=tag==='a' || tag==='summary' || ['tab','menuitem','button'].includes(role)
     const probe=!disabled && !n.readOnly && !hazard && label && !/pass|secret|otp|payment|token|card|password|message|question|prompt/i.test(label) &&
       (tag==='input' && ['text','search','email','checkbox'].includes(n.type) || tag==='textarea')
+    const jump=tag==='a' && n.hash && n.pathname===location.pathname && n.search===location.search && Boolean(document.getElementById(decodeURIComponent(n.hash.slice(1))))
     const risky=/delete|remove|logout|sign[ -]?out|reset|pay|buy|checkout|submit|send|publish|confirm|save|unsubscribe|cancel|destroy|export|download/i.test(label+' '+(n.getAttribute('href') || ''))
-    return {index,tag,type,role,label,disabled,probe:Boolean(probe),expand:n.getAttribute('aria-expanded'),
-      selected:n.getAttribute('aria-selected'),eligible:Boolean(label && nav && !hazard && !disabled && !risky)}
+    return {index,tag,type,role,label,disabled,...(tag==='a' && n.href ? {href:n.href.slice(0,500)} : {}),probe:Boolean(probe),expand:n.getAttribute('aria-expanded'),
+      selected:n.getAttribute('aria-selected'),...(jump ? {jump:true} : {}),eligible:Boolean(label && nav && !hazard && !disabled && !risky && !jump)}
   }).filter(Boolean))
 }
 function signature(c) { return JSON.stringify([c.index,c.tag,c.role,c.type,c.label]) }
@@ -2254,8 +2301,9 @@ async function isolated(x,browser,fn) {
     if (tracing) await context.tracing.start({screenshots:true,snapshots:true}).catch(()=>{})
     const guard=()=>{
       need(!blocked && new URL(page.url()).origin===cfg.origin,'Blocked network, dialog, popup or navigation. Review fixture')
-      verify(!errors,'Page error during interaction'+(x.external?.size ? '. An external origin was aborted. Allow or stub it if the app needs it' : ''))
-      const f=faults.find(f=>f.kind!=='asset')
+      // Exploration notes these and keeps looking. Only a page that fails to load ends a path.
+      verify(item.explore || !errors,'Page error during interaction'+(x.external?.size ? '. An external origin was aborted. Allow or stub it if the app needs it' : ''))
+      const f=faults.find(f=>f.kind!=='asset' && (!item.explore || f.type==='document'))
       verify(!f,f && (f.kind==='http' ? 'HTTP '+f.status+' on '+f.path : f.kind==='console' ? 'Console error on the page' : 'Request failed on '+f.path))
     }
     try {
@@ -2265,7 +2313,7 @@ async function isolated(x,browser,fn) {
       if (item.ready) await page.getByTestId(item.ready).waitFor({state:'visible'})
       await fn(page,guard,ctl)
       // Let late responses and console errors arrive before the final verdict. Bounded for apps that poll.
-      await page.waitForLoadState('networkidle',{timeout:Math.min(3000,cfg.timeout)}).catch(()=>{})
+      await page.waitForLoadState('networkidle',{timeout:Math.min(item.explore ? 1200 : 3000,cfg.timeout)}).catch(()=>{})
       await Promise.race([Promise.allSettled(ctl.pending),new Promise(resolve=>setTimeout(resolve,1500))])
       const leaks=item.allowSecrets ? [] : secrets(ctl.bodies)
       for (const l of leaks) if (x.leaks && !x.leaks.some(o=>o.path===l.path && o.rule===l.rule)) x.leaks.push(l)
@@ -2282,11 +2330,20 @@ async function isolated(x,browser,fn) {
         if (keep && fs.existsSync(file)) { x.attach('trace.zip',fs.readFileSync(file)); fs.rmSync(file,{force:true}) }
       }
       // Collect the full picture for the evidence file even when the case stopped at the first fault.
-      await page.waitForLoadState('networkidle',{timeout:Math.min(1500,cfg.timeout)}).catch(()=>{})
+      if (!finished) await page.waitForLoadState('networkidle',{timeout:Math.min(1500,cfg.timeout)}).catch(()=>{})
+      const said=new Set()
+      if (item.explore && errors) said.add('Page error')
       for (const f of faults) {
+        if (item.explore && f.kind!=='asset' && f.type!=='document') said.add(f.kind==='http' ? 'HTTP '+f.status+' on '+f.path :
+          f.kind==='console' ? 'Console error: '+f.text.slice(0,100) : 'Request failed on '+f.path)
         x.net?.push(f)
         const key=f.path+' '+f.status
         if (f.kind==='asset' && x.assets && !x.assets.has(key)) { x.assets.add(key); x.queue('Broken asset',{path:f.path,status:f.status}) }
+      }
+      for (const text of said) {
+        const known=x.troubles?.get(text)
+        if (known) known.screens++
+        else x.troubles?.set(text,{screens:1,first:new URL(page.url()).pathname})
       }
     }
   } finally {
@@ -2350,10 +2407,28 @@ async function explore(x,browser) {
   const depth=bound(item.depth??3,0,10), budget=bound(item.budget??25,1,200)
   const paths=item.resumeFrom ? JSON.parse(fs.readFileSync(item.resumeFrom,'utf8')) : [[]]
   need(Array.isArray(paths) && paths.every(Array.isArray) && paths.length,'The resume file holds no remaining paths')
-  const first=paths[0], rest=[]
+  const first=paths[0]
   const seen=new Set(), screens=[], probes=[], audits=[], withForms=[]
-  let truncated=false, attempts=0
-  while(paths.length && attempts<budget) {
+  let attempts=0
+  const looks=new Map()
+  // Real apps repeat their navigation on every page. Follow each address once and sample lists of similar pages.
+  const visited=new Set(), similar=new Map(), noted=new Set(), later=[]
+  let skipped=0
+  const shape=href=>{ const u=new URL(href); return u.pathname.split('/').map(p=>/^\d+$|^[0-9a-f]{8}-[0-9a-f-]{27}$|^[0-9a-f]{16,}$/i.test(p) ? ':id' : p).join('/') }
+  const address=href=>{ const u=new URL(href); return u.pathname+u.search+u.hash }
+  const known=c=>{
+    if (!c.href) return false
+    const at=address(c.href), form=shape(c.href)
+    if (visited.has(at)) return true
+    visited.add(at)
+    if (!form.includes(':id')) return false
+    const n=(similar.get(form) || 0)+1
+    similar.set(form,n)
+    if (n>3) skipped++
+    return n>3
+  }
+  while(paths.length+later.length && attempts<budget) {
+    if (!paths.length) paths.push(later.shift())
     const actions=paths.shift()
     attempts++
     x.wrote=false
@@ -2387,6 +2462,7 @@ async function explore(x,browser) {
           guard()
         }
         const list=await snapshot(page)
+        visited.add(address(page.url()))
         const state=await page.evaluate(()=>({route:location.pathname+location.hash.split('?')[0],
           frames:[...document.querySelectorAll('iframe')].map(f=>{
             try { const u=new URL(f.src,location.href); return u.origin===location.origin ? u.pathname : u.origin } catch { return 'unknown' } }),
@@ -2408,20 +2484,29 @@ async function explore(x,browser) {
         const found=await page.evaluate(pageAudit)
         for (const [kind,list] of Object.entries(found)) if (list.length) {
           audits.push({screen:id,kind,items:list})
-          queue(labels[kind],{screen:id,count:list.length,first:list[0]})
+          if (kind==='slop') {
+            for (const s of list) { const [name,example]=s.split(' · '), had=looks.get(name); had ? had.screens++ : looks.set(name,{name,example,screens:1,first:state.route}) }
+            continue
+          }
+          const mark=kind+list.join('|')
+          if (!noted.has(mark)) { noted.add(mark); queue(labels[kind],{screen:id,count:list.length,first:list[0]}) }
         }
         const formCount=item.forms ? await page.locator('form').count() : 0
         if (formCount) withForms.push({actions,id,formCount})
+        const once=(reason,c)=>{
+          const key=[reason,c.tag,c.type,c.label].join('|')
+          if (!noted.has(key)) { noted.add(key); queue(reason,{screen:id,index:c.index,label:c.label}) }
+        }
         for (const c of list) {
+          // A link to a section of this page is not another screen.
+          if (c.jump) continue
           if (!(c.eligible || c.probe) || actions.length>=depth) {
-            queue(c.disabled?'Check disabled state':'Verify control and outcome',{screen:id,index:c.index,label:c.label})
-          } else if (paths.length+attempts<budget) {
-            paths.push([...actions,c])
-            if(c.probe) queue('Check validation, submission and persistent result',{screen:id,index:c.index,label:c.label})
-          } else {
-            truncated=true
-            rest.push([...actions,c])
-            queue('Resume control after budget limit',{screen:id,index:c.index,label:c.label})
+            if (c.eligible && c.href && visited.has(address(c.href))) continue
+            once(c.disabled?'Check disabled state':'Verify control and outcome',c)
+          } else if (!known(c)) {
+            // New addresses come first, then buttons and fields.
+            ;(c.href ? paths : later).push([...actions,c])
+            if(c.probe) once('Check validation, submission and persistent result',c)
           }
         }
       })
@@ -2431,10 +2516,16 @@ async function explore(x,browser) {
       if (e instanceof x.Mismatch) row.errors=(row.errors||0)+1
     }
   }
-  if (truncated || paths.length) {
-    queue('Exploration budget reached. Continue with the resume file',budget)
-    attach('resume.json',[...paths,...rest])
+  const left=[...paths,...later]
+  if (left.length) {
+    queue('Exploration budget reached. Continue with the resume file',{budget,left:left.length})
+    attach('resume.json',left)
   }
+  // Advice only. Taste never fails an exploration.
+  if (looks.size>2) queue(labels.slop,[...looks.values()])
+  else if (looks.size) queue('Design signs to consider',[...looks.values()])
+  if (skipped) queue('Similar pages were sampled',{skipped,shapes:[...similar].filter(([,n])=>n>3).map(([s])=>s)})
+  for (const [text,where] of x.troubles) { queue(text,where); row.errors=(row.errors || 0)+1 }
   const formFindings=[]
   for (const f of withForms) for (let index=0;index<Math.min(f.formCount,5);index++) for (const mode of ['empty','email']) {
     const finding=await formCheck(x,browser,f.actions,index,mode)
@@ -2511,6 +2602,15 @@ function target(page,by,name) {
   if (by==='text') return page.getByText(name,{exact:true})
   return page.getByRole(by,{name,exact:true})
 }
+// Let entrance animations end before measuring. Endless ones are left alone. Libraries such as GSAP
+// fade through inline styles, which the browser does not list as animations, so watch those as well.
+const settle=page=>page.evaluate(async()=>{
+  const wait=ms=>new Promise(done=>setTimeout(done,ms)), end=Date.now()+4000
+  await Promise.race([wait(3000),Promise.allSettled(document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished))])
+  const look=()=>[...document.querySelectorAll('[style*="opacity"]')].map(n=>n.style.opacity).join()
+  let last=look(), same=0
+  while (same<2 && Date.now()<end) { await wait(150); const now=look(); same=now===last ? same+1 : 0; last=now }
+}).catch(()=>{})
 async function steps(x,opened,guard,ctl=control()) {
   const {cfg,item,row,word,grade,need,verify}=x
   if (item.provider==='live') need(cfg.allowLiveModel && word(item.model),'Check live model permission')
@@ -2530,6 +2630,7 @@ async function steps(x,opened,guard,ctl=control()) {
       verify(ctl.dialogs.at(-1)?.message===name,'Dialog text mismatch')
       assertion=true
     } else if (op==='axe') {
+      await settle(page)
       let source
       try { source=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8') }
       catch {
@@ -2588,9 +2689,14 @@ async function steps(x,opened,guard,ctl=control()) {
       verify(JSON.stringify(got)===JSON.stringify(want),'Tab order was '+got.join(', '))
       assertion=true
     } else if (op==='audit') {
+      await settle(page)
       const found=await page.evaluate(pageAudit)
       need(Object.hasOwn(found,by),'Audit one of '+Object.keys(labels).join(', '))
-      verify(!found[by].length,labels[by]+(found[by][0] ? ' · '+found[by][0] : ''))
+      if (by==='slop') {
+        if (found.slop.length) x.attach('slop-'+row.steps+'.json',found.slop)
+        verify(found.slop.length<3,labels.slop+' · '+found.slop.length+' signs: '+found.slop.map(s=>s.split(' · ')[0]).join(', '))
+        if (found.slop.length) x.queue('Design signs to consider',found.slop)
+      } else verify(!found[by].length,labels[by]+(found[by][0] ? ' · '+found[by][0] : ''))
       assertion=true
     } else if (op==='fault') {
       need(cfg.allowWrites,'Approve sandbox interactions')
@@ -3064,9 +3170,10 @@ function similar(a,b) {
 }
 // Runs inside the page. Keep it self-contained.
 function pageAudit() {
-  const seen=n=>{ const r=n.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(n).visibility==='visible' }
+  // checkVisibility also leaves out fully transparent content and anything inside a closed details element.
+  const seen=n=>{ if (n.checkVisibility && !n.checkVisibility({contentVisibilityAuto:true,opacityProperty:true})) return false; const r=n.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(n).visibility==='visible' }
   const brief=n=>(n.outerHTML || '').replace(/\s+/g,' ').slice(0,90)
-  const out={names:[],placeholders:[],filler:[],overlap:[],targets:[],clipped:[]}
+  const out={names:[],placeholders:[],filler:[],overlap:[],targets:[],clipped:[],slop:[]}
   const named=n=>{
     const ref=(n.getAttribute('aria-labelledby') || '').split(/\s+/).map(id=>document.getElementById(id)?.textContent || '').join(' ')
     return (n.getAttribute('aria-label') || ref || n.labels?.[0]?.innerText || n.innerText || n.querySelector?.('img[alt]')?.alt ||
@@ -3086,9 +3193,12 @@ function pageAudit() {
   }
   for (const a of document.querySelectorAll('a[href="#"],a[href^="javascript:"]')) if (seen(a)) out.filler.push('Link goes nowhere · '+(a.innerText.trim().slice(0,40) || brief(a)))
   for (const i of document.querySelectorAll('img')) if (/placehold\.co|via\.placeholder|picsum\.photos|placekitten|dummyimage/.test(i.src)) out.filler.push('Placeholder image · '+new URL(i.src).hostname)
-  const boxes=controls.map(n=>[n,n.getBoundingClientRect()])
+  const layer=n=>{ for (let e=n;e && e!==document.body;e=e.parentElement) if (['fixed','sticky'].includes(getComputedStyle(e).position) || e.matches('dialog,[role=dialog],[popover]')) return e; return null }
+  const boxes=controls.map(n=>[n,n.getBoundingClientRect()]).filter(([,r])=>r.width>2 && r.height>2)
   for (let i=0;i<boxes.length;i++) for (let j=i+1;j<boxes.length;j++) {
     const [a,p]=boxes[i], [b,q]=boxes[j]
+    // Floating panels and sticky cards are meant to cover what is behind them.
+    if (layer(a)!==layer(b)) continue
     if (a.contains(b) || b.contains(a) || a.closest('label')?.contains(b) || b.closest('label')?.contains(a)) continue
     const w=Math.min(p.right,q.right)-Math.max(p.left,q.left), h=Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)
     if (w>4 && h>4) out.overlap.push((named(a) || brief(a)).slice(0,40)+' overlaps '+(named(b) || brief(b)).slice(0,40))
@@ -3100,13 +3210,66 @@ function pageAudit() {
   for (const n of document.querySelectorAll('h1,h2,h3,p,span,td,th,li,button,a,label')) {
     if (!seen(n) || !n.childNodes.length || [...n.children].length) continue
     const s=getComputedStyle(n)
-    if (n.scrollWidth>n.clientWidth+1 && ['hidden','clip'].includes(s.overflowX) && s.textOverflow!=='ellipsis') out.clipped.push(n.innerText.trim().slice(0,40))
+    // Text kept for screen readers is clipped to a pixel on purpose.
+    if (n.clientWidth>2 && !/inset\(50%|rect\(/.test(s.clipPath+s.clip) && n.scrollWidth>n.clientWidth+1 && ['hidden','clip'].includes(s.overflowX) && s.textOverflow!=='ellipsis') out.clipped.push(n.innerText.trim().slice(0,40))
   }
+  // Signs of a generic generated design. Written for this runner, informed by Hallmark (MIT) and Unslop by Damir Sokolovsky (CC BY 4.0).
+  // One sign means little. A brand may use any of them on purpose, so the slop audit fails only on three or more.
+  const signs=new Map(), sign=(name,example)=>{ if (!signs.has(name)) signs.set(name,name+' · '+String(example).trim().replace(/\s+/g,' ').slice(0,60)) }
+  const brush=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true}), mixed=new Map()
+  const colour=text=>{
+    if (mixed.has(text)) return mixed.get(text)
+    brush.clearRect(0,0,1,1); brush.fillStyle='#000'; brush.fillStyle=text; brush.fillRect(0,0,1,1)
+    const [r,g,b,a]=brush.getImageData(0,0,1,1).data, hi=Math.max(r,g,b), lo=Math.min(r,g,b), d=hi-lo
+    const hue=!d ? 0 : hi===r ? 60*(((g-b)/d+6)%6) : hi===g ? 60*((b-r)/d+2) : 60*((r-g)/d+4)
+    const c={hue,vivid:a>60 && hi>70 && d/hi>.35}
+    mixed.set(text,c)
+    return c
+  }
+  const colours=text=>(text.match(/(?:rgba?|hsla?|oklch|oklab|lch|lab|color)\([^()]*\)|#[0-9a-f]{3,8}/gi) || []).map(colour).filter(c=>c.vivid)
+  const emoji=/\p{Emoji_Presentation}|\uFE0F/u, capitals=[]
+  for (const n of [...document.body.querySelectorAll('*')].slice(0,6000)) {
+    if (!seen(n) || n.closest('svg')) continue
+    const s=getComputedStyle(n), r=n.getBoundingClientRect(), own=[...n.childNodes].filter(c=>c.nodeType===3).map(c=>c.data).join('').trim()
+    if (s.backgroundImage.includes('gradient(')) {
+      const hues=colours(s.backgroundImage).map(c=>c.hue)
+      if ((s.backgroundClip || s.webkitBackgroundClip)==='text') { if (hues.length>1) sign('Gradient text',n.innerText) }
+      else if (r.width*r.height>1500 && hues.some(h=>h>235 && h<335) && Math.max(...hues)-Math.min(...hues)>18) sign('Purple or blue-to-pink gradient',n.innerText || n.className || n.localName)
+    }
+    // A glow has no offset, a wide blur and a vivid colour.
+    for (const layer of s.boxShadow.split(/,(?![^(]*\))/)) {
+      const px=layer.replace(/\([^)]*\)/g,'').match(/-?[\d.]+px/g)
+      if (px && !parseFloat(px[0]) && !parseFloat(px[1]) && parseFloat(px[2])>=12 && !/inset/.test(layer) && colours(layer).length) sign('Coloured glow',n.innerText || n.localName)
+    }
+    if (own && emoji.test(own) && (n.closest('nav,button,a,h1,h2,h3,label,li,[role=button]') || own.replace(/\p{Emoji_Presentation}|\uFE0F|\s/gu,'').length<3)) sign('Emoji used as an icon',n.innerText)
+    if (own.length>2 && parseFloat(s.fontSize)<=14 && parseFloat(s.letterSpacing)>=parseFloat(s.fontSize)*.05 && (s.textTransform==='uppercase' || (own===own.toUpperCase() && /[A-Z]{3}/.test(own)))) capitals.push(own)
+  }
+  if (capitals.length>2) sign('Small tracked capitals',capitals.slice(0,3).join(', '))
+  const top=document.querySelector('h1'), above=top && top.previousElementSibling
+  if (above && seen(above) && above.innerText && above.innerText.length<60) {
+    const badge=[above,...above.querySelectorAll('*')].find(n=>{ const h=n.getBoundingClientRect().height; return h>0 && h<48 && parseFloat(getComputedStyle(n).borderRadius)>=h/2-1 })
+    if (badge) sign('Badge above the headline',above.innerText)
+  }
+  for (const box of document.querySelectorAll('div,ul,section')) {
+    const cards=[...box.children]
+    if (cards.length<3 || cards.length>4 || !seen(box)) continue
+    const same=cards.every(c=>Math.abs(c.offsetWidth-cards[0].offsetWidth)<3 && Math.abs(c.offsetTop-cards[0].offsetTop)<3 && c.offsetWidth<box.offsetWidth/2)
+    const iconFirst=cards.every(c=>{ const h=c.querySelector('h2,h3,h4'); if (!h) return false; const lead=c.innerText.trim().slice(0,3); const i=c.querySelector('svg,img'); return emoji.test(lead) || (i && i.getBoundingClientRect().height<=64 && i.getBoundingClientRect().bottom<=h.getBoundingClientRect().top+4) })
+    if (same && iconFirst) { sign('Three matching icon cards',cards.map(c=>c.querySelector('h2,h3,h4').innerText).join(', ')); break }
+  }
+  for (const a of document.getAnimations ? document.getAnimations() : []) if (a.effect?.getTiming().iterations===Infinity && /pulse|ping|glow|float|bounce|shimmer/i.test(a.animationName || '') &&
+    !a.effect.target?.closest('[role=status],[role=progressbar],[aria-busy=true]')) sign('Endless decorative motion',a.animationName)
+  const hype=text.match(/\b(supercharge|seamless(?:ly)?|effortless(?:ly)?|unleash|game[- ]chang(?:er|ing)|revolutioni[sz]e|next[- ]generation|cutting[- ]edge|world[- ]class|robust|elevate your|unlock the)\b/gi)
+  if (hype && new Set(hype.map(h=>h.toLowerCase())).size>1) sign('Hype words',[...new Set(hype.map(h=>h.toLowerCase()))].join(', '))
+  const claim=text.match(/\b(?:trusted|loved|used) by (?:over |more than )?[\d,.]+[k+m]*\+? \w+/i)
+  if (claim) sign('Unsourced popularity claim',claim[0])
+  const order=['Purple or blue-to-pink gradient','Gradient text','Coloured glow','Emoji used as an icon','Small tracked capitals','Badge above the headline','Three matching icon cards','Endless decorative motion','Hype words','Unsourced popularity claim']
+  out.slop=order.filter(k=>signs.has(k)).map(k=>signs.get(k))
   for (const k of Object.keys(out)) out[k]=[...new Set(out[k])].slice(0,20)
   return out
 }
 const labels={names:'Control has no accessible name',placeholders:'Placeholder is used as the only label',filler:'Placeholder or unfinished content',
-  overlap:'Controls overlap',targets:'Touch target is smaller than 24 pixels',clipped:'Text is cut off'}
+  overlap:'Controls overlap',targets:'Touch target is smaller than 24 pixels',clipped:'Text is cut off',slop:'Looks like a generic AI design'}
 module.exports={secrets,exposed,similar,pageAudit,labels}
 ```
 
@@ -3163,14 +3326,14 @@ async function security(x) {
     if (check==='ratelimit') {
       const l=item.login
       need(cfg.allowWrites && l && word(l.path) && l.body && typeof l.body==='object','The rate limit check needs approved writes and a login path and body')
-      const attempts=x.bound(item.attempts ?? 10,3,50)
+      const attempts=x.bound(item.attempts ?? 30,3,100)
       let limited=false
       for (let i=0;i<attempts && !limited;i++) {
         const r=await get(l.path,{'content-type':'application/json'},{method:'POST',body:JSON.stringify(l.body)})
         limited=[423,429].includes(r.status)
         await r.arrayBuffer().catch(()=>{})
       }
-      if (!limited) add(check,'login-rate-limit',attempts+' failed sign-ins in a row were all accepted for processing','V2.2.1')
+      if (!limited) add(check,'login-rate-limit','No limit was reached within '+attempts+' failed sign-ins. Raise attempts if the app allows more','V2.2.1')
     }
     if (check==='idor') {
       const o=item.object
@@ -3186,7 +3349,12 @@ async function security(x) {
       need(cfg.allowWrites && item.role && q && word(q.path),'The csrf check needs approved writes, a role and a request path')
       const r=await get(q.path,{cookie:await x.cookie(item.role),origin:'https://qa-foreign-origin.invalid','content-type':'application/json'},
         {method:q.method || 'POST',body:JSON.stringify(q.body || {})})
-      if (r.status<400) add(check,'cross-site-request','A request from another site with the session cookie was accepted','V4.2.2')
+      if (r.status<400) {
+        // This request carries the cookie by hand. A real browser sends it cross-site only when it is SameSite=None.
+        const sent=(await x.state(item.role)).cookies.some(c=>c.sameSite==='None')
+        if (sent) add(check,'cross-site-request','A request from another site with the session cookie was accepted','V4.2.2')
+        else if (!skip.has('cross-site-request')) queue('Only the cookie setting stops cross-site requests. The server does not check the Origin',{path:q.path,asvs:'V4.2.2'})
+      }
     }
     if (check==='logout') {
       need(cfg.allowWrites && item.role && item.logout && word(item.logout.path) && word(item.protected),'The logout check needs approved writes, a role, a logout path and a protected path')

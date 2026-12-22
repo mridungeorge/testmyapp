@@ -7,7 +7,7 @@ Start with the project's actual versions and relevant documentation. Check upstr
 | How should exploration, tests and repairs cooperate? | [Playwright agents](https://playwright.dev/docs/test-agents), [gstack QA](https://github.com/garrytan/gstack) |
 | How should tests behave like users? | [Testing Library principles](https://testing-library.com/docs/guiding-principles/), [Playwright practices](https://playwright.dev/docs/best-practices), [assertions](https://playwright.dev/docs/test-assertions) |
 | How can an agent drive a browser and compare screens? | [Playwright MCP](https://github.com/microsoft/playwright-mcp), [visual comparisons](https://playwright.dev/docs/test-snapshots) |
-| What makes a product feel generic or unfinished? | [Hallmark](https://github.com/Nutlope/hallmark). Use as design inspiration, never as a universal visual rulebook |
+| What makes a product feel generic or unfinished? | [Hallmark](https://github.com/nutlope/hallmark) and [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky. Use as design inspiration, never as a universal visual rulebook |
 | Which accessibility checks need human judgement? | [WCAG 2.2](https://www.w3.org/TR/WCAG22/), [WAI first review](https://www.w3.org/WAI/test-evaluate/preliminary/), [axe-core](https://github.com/dequelabs/axe-core), [Playwright accessibility](https://playwright.dev/docs/accessibility-testing) |
 | What about native applications? | [Appium](https://github.com/appium/appium), [Maestro](https://github.com/mobile-dev-inc/maestro), [Android UI Automator](https://developer.android.com/training/testing/other-components/ui-automator) |
 | Which defensive requirements apply? | [OWASP ASVS](https://asvs.owasp.org/), [OWASP MASVS](https://mas.owasp.org/MASVS/) |

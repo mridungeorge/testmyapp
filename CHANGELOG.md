@@ -38,6 +38,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Chat: custom request shapes, thread IDs, cancelling a stream and a hosted judge.
 - An Electron driver, a one-level native walk, and an experimental workflow for an Android emulator and Electron.
 
+### Learned from real apps
+
+The runner was tried on two working apps, Cloudforge and a private one. It found a double click that created two designs and a button whose label was the same colour as its background. It also showed where the runner itself was wrong:
+
+- One failed background request ended the whole exploration. It is now reported once and the exploration goes on. `--expect-error STATUS:/path` declares a service you have not connected.
+- The explorer followed the same navigation links from every page. Each address is now followed once, new addresses come first, and lists of similar pages are sampled.
+- Accessibility rules ran during entrance animations and gave different answers each time. They now wait for the page to settle.
+- The cross-site request check failed apps whose cookie setting already protects them. That is now a follow-up. The sign-in limit check tries 30 times and says how far it got.
+- Audits no longer flag text kept for screen readers, transparent or collapsed content, or floating panels that cover the page.
+
+### Design repair
+
+- `["audit","slop"]` and the explorer measure ten signs of a generic AI design. The audit fails on three or more on a screen, and exploration only advises.
+- An `unslop` mode in the skill, and a `compare` command that passes a redesign only if everything that worked still works. Informed by [Hallmark](https://github.com/nutlope/hallmark) (MIT) and [Unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0).
+
 ### Fixed
 
 - The `fits` step and the explorer missed sideways scrolling on phone device profiles, because the emulated window grows to fit the content. Both now compare against the layout width.

@@ -24,9 +24,10 @@ async function snapshot(page) {
     const nav=tag==='a' || tag==='summary' || ['tab','menuitem','button'].includes(role)
     const probe=!disabled && !n.readOnly && !hazard && label && !/pass|secret|otp|payment|token|card|password|message|question|prompt/i.test(label) &&
       (tag==='input' && ['text','search','email','checkbox'].includes(n.type) || tag==='textarea')
+    const jump=tag==='a' && n.hash && n.pathname===location.pathname && n.search===location.search && Boolean(document.getElementById(decodeURIComponent(n.hash.slice(1))))
     const risky=/delete|remove|logout|sign[ -]?out|reset|pay|buy|checkout|submit|send|publish|confirm|save|unsubscribe|cancel|destroy|export|download/i.test(label+' '+(n.getAttribute('href') || ''))
-    return {index,tag,type,role,label,disabled,probe:Boolean(probe),expand:n.getAttribute('aria-expanded'),
-      selected:n.getAttribute('aria-selected'),eligible:Boolean(label && nav && !hazard && !disabled && !risky)}
+    return {index,tag,type,role,label,disabled,...(tag==='a' && n.href ? {href:n.href.slice(0,500)} : {}),probe:Boolean(probe),expand:n.getAttribute('aria-expanded'),
+      selected:n.getAttribute('aria-selected'),...(jump ? {jump:true} : {}),eligible:Boolean(label && nav && !hazard && !disabled && !risky && !jump)}
   }).filter(Boolean))
 }
 function signature(c) { return JSON.stringify([c.index,c.tag,c.role,c.type,c.label]) }
@@ -196,8 +197,9 @@ async function isolated(x,browser,fn) {
     if (tracing) await context.tracing.start({screenshots:true,snapshots:true}).catch(()=>{})
     const guard=()=>{
       need(!blocked && new URL(page.url()).origin===cfg.origin,'Blocked network, dialog, popup or navigation. Review fixture')
-      verify(!errors,'Page error during interaction'+(x.external?.size ? '. An external origin was aborted. Allow or stub it if the app needs it' : ''))
-      const f=faults.find(f=>f.kind!=='asset')
+      // Exploration notes these and keeps looking. Only a page that fails to load ends a path.
+      verify(item.explore || !errors,'Page error during interaction'+(x.external?.size ? '. An external origin was aborted. Allow or stub it if the app needs it' : ''))
+      const f=faults.find(f=>f.kind!=='asset' && (!item.explore || f.type==='document'))
       verify(!f,f && (f.kind==='http' ? 'HTTP '+f.status+' on '+f.path : f.kind==='console' ? 'Console error on the page' : 'Request failed on '+f.path))
     }
     try {
@@ -207,7 +209,7 @@ async function isolated(x,browser,fn) {
       if (item.ready) await page.getByTestId(item.ready).waitFor({state:'visible'})
       await fn(page,guard,ctl)
       // Let late responses and console errors arrive before the final verdict. Bounded for apps that poll.
-      await page.waitForLoadState('networkidle',{timeout:Math.min(3000,cfg.timeout)}).catch(()=>{})
+      await page.waitForLoadState('networkidle',{timeout:Math.min(item.explore ? 1200 : 3000,cfg.timeout)}).catch(()=>{})
       await Promise.race([Promise.allSettled(ctl.pending),new Promise(resolve=>setTimeout(resolve,1500))])
       const leaks=item.allowSecrets ? [] : secrets(ctl.bodies)
       for (const l of leaks) if (x.leaks && !x.leaks.some(o=>o.path===l.path && o.rule===l.rule)) x.leaks.push(l)
@@ -224,11 +226,20 @@ async function isolated(x,browser,fn) {
         if (keep && fs.existsSync(file)) { x.attach('trace.zip',fs.readFileSync(file)); fs.rmSync(file,{force:true}) }
       }
       // Collect the full picture for the evidence file even when the case stopped at the first fault.
-      await page.waitForLoadState('networkidle',{timeout:Math.min(1500,cfg.timeout)}).catch(()=>{})
+      if (!finished) await page.waitForLoadState('networkidle',{timeout:Math.min(1500,cfg.timeout)}).catch(()=>{})
+      const said=new Set()
+      if (item.explore && errors) said.add('Page error')
       for (const f of faults) {
+        if (item.explore && f.kind!=='asset' && f.type!=='document') said.add(f.kind==='http' ? 'HTTP '+f.status+' on '+f.path :
+          f.kind==='console' ? 'Console error: '+f.text.slice(0,100) : 'Request failed on '+f.path)
         x.net?.push(f)
         const key=f.path+' '+f.status
         if (f.kind==='asset' && x.assets && !x.assets.has(key)) { x.assets.add(key); x.queue('Broken asset',{path:f.path,status:f.status}) }
+      }
+      for (const text of said) {
+        const known=x.troubles?.get(text)
+        if (known) known.screens++
+        else x.troubles?.set(text,{screens:1,first:new URL(page.url()).pathname})
       }
     }
   } finally {
@@ -292,10 +303,28 @@ async function explore(x,browser) {
   const depth=bound(item.depth??3,0,10), budget=bound(item.budget??25,1,200)
   const paths=item.resumeFrom ? JSON.parse(fs.readFileSync(item.resumeFrom,'utf8')) : [[]]
   need(Array.isArray(paths) && paths.every(Array.isArray) && paths.length,'The resume file holds no remaining paths')
-  const first=paths[0], rest=[]
+  const first=paths[0]
   const seen=new Set(), screens=[], probes=[], audits=[], withForms=[]
-  let truncated=false, attempts=0
-  while(paths.length && attempts<budget) {
+  let attempts=0
+  const looks=new Map()
+  // Real apps repeat their navigation on every page. Follow each address once and sample lists of similar pages.
+  const visited=new Set(), similar=new Map(), noted=new Set(), later=[]
+  let skipped=0
+  const shape=href=>{ const u=new URL(href); return u.pathname.split('/').map(p=>/^\d+$|^[0-9a-f]{8}-[0-9a-f-]{27}$|^[0-9a-f]{16,}$/i.test(p) ? ':id' : p).join('/') }
+  const address=href=>{ const u=new URL(href); return u.pathname+u.search+u.hash }
+  const known=c=>{
+    if (!c.href) return false
+    const at=address(c.href), form=shape(c.href)
+    if (visited.has(at)) return true
+    visited.add(at)
+    if (!form.includes(':id')) return false
+    const n=(similar.get(form) || 0)+1
+    similar.set(form,n)
+    if (n>3) skipped++
+    return n>3
+  }
+  while(paths.length+later.length && attempts<budget) {
+    if (!paths.length) paths.push(later.shift())
     const actions=paths.shift()
     attempts++
     x.wrote=false
@@ -329,6 +358,7 @@ async function explore(x,browser) {
           guard()
         }
         const list=await snapshot(page)
+        visited.add(address(page.url()))
         const state=await page.evaluate(()=>({route:location.pathname+location.hash.split('?')[0],
           frames:[...document.querySelectorAll('iframe')].map(f=>{
             try { const u=new URL(f.src,location.href); return u.origin===location.origin ? u.pathname : u.origin } catch { return 'unknown' } }),
@@ -350,20 +380,29 @@ async function explore(x,browser) {
         const found=await page.evaluate(pageAudit)
         for (const [kind,list] of Object.entries(found)) if (list.length) {
           audits.push({screen:id,kind,items:list})
-          queue(labels[kind],{screen:id,count:list.length,first:list[0]})
+          if (kind==='slop') {
+            for (const s of list) { const [name,example]=s.split(' · '), had=looks.get(name); had ? had.screens++ : looks.set(name,{name,example,screens:1,first:state.route}) }
+            continue
+          }
+          const mark=kind+list.join('|')
+          if (!noted.has(mark)) { noted.add(mark); queue(labels[kind],{screen:id,count:list.length,first:list[0]}) }
         }
         const formCount=item.forms ? await page.locator('form').count() : 0
         if (formCount) withForms.push({actions,id,formCount})
+        const once=(reason,c)=>{
+          const key=[reason,c.tag,c.type,c.label].join('|')
+          if (!noted.has(key)) { noted.add(key); queue(reason,{screen:id,index:c.index,label:c.label}) }
+        }
         for (const c of list) {
+          // A link to a section of this page is not another screen.
+          if (c.jump) continue
           if (!(c.eligible || c.probe) || actions.length>=depth) {
-            queue(c.disabled?'Check disabled state':'Verify control and outcome',{screen:id,index:c.index,label:c.label})
-          } else if (paths.length+attempts<budget) {
-            paths.push([...actions,c])
-            if(c.probe) queue('Check validation, submission and persistent result',{screen:id,index:c.index,label:c.label})
-          } else {
-            truncated=true
-            rest.push([...actions,c])
-            queue('Resume control after budget limit',{screen:id,index:c.index,label:c.label})
+            if (c.eligible && c.href && visited.has(address(c.href))) continue
+            once(c.disabled?'Check disabled state':'Verify control and outcome',c)
+          } else if (!known(c)) {
+            // New addresses come first, then buttons and fields.
+            ;(c.href ? paths : later).push([...actions,c])
+            if(c.probe) once('Check validation, submission and persistent result',c)
           }
         }
       })
@@ -373,10 +412,16 @@ async function explore(x,browser) {
       if (e instanceof x.Mismatch) row.errors=(row.errors||0)+1
     }
   }
-  if (truncated || paths.length) {
-    queue('Exploration budget reached. Continue with the resume file',budget)
-    attach('resume.json',[...paths,...rest])
+  const left=[...paths,...later]
+  if (left.length) {
+    queue('Exploration budget reached. Continue with the resume file',{budget,left:left.length})
+    attach('resume.json',left)
   }
+  // Advice only. Taste never fails an exploration.
+  if (looks.size>2) queue(labels.slop,[...looks.values()])
+  else if (looks.size) queue('Design signs to consider',[...looks.values()])
+  if (skipped) queue('Similar pages were sampled',{skipped,shapes:[...similar].filter(([,n])=>n>3).map(([s])=>s)})
+  for (const [text,where] of x.troubles) { queue(text,where); row.errors=(row.errors || 0)+1 }
   const formFindings=[]
   for (const f of withForms) for (let index=0;index<Math.min(f.formCount,5);index++) for (const mode of ['empty','email']) {
     const finding=await formCheck(x,browser,f.actions,index,mode)
@@ -453,6 +498,15 @@ function target(page,by,name) {
   if (by==='text') return page.getByText(name,{exact:true})
   return page.getByRole(by,{name,exact:true})
 }
+// Let entrance animations end before measuring. Endless ones are left alone. Libraries such as GSAP
+// fade through inline styles, which the browser does not list as animations, so watch those as well.
+const settle=page=>page.evaluate(async()=>{
+  const wait=ms=>new Promise(done=>setTimeout(done,ms)), end=Date.now()+4000
+  await Promise.race([wait(3000),Promise.allSettled(document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished))])
+  const look=()=>[...document.querySelectorAll('[style*="opacity"]')].map(n=>n.style.opacity).join()
+  let last=look(), same=0
+  while (same<2 && Date.now()<end) { await wait(150); const now=look(); same=now===last ? same+1 : 0; last=now }
+}).catch(()=>{})
 async function steps(x,opened,guard,ctl=control()) {
   const {cfg,item,row,word,grade,need,verify}=x
   if (item.provider==='live') need(cfg.allowLiveModel && word(item.model),'Check live model permission')
@@ -472,6 +526,7 @@ async function steps(x,opened,guard,ctl=control()) {
       verify(ctl.dialogs.at(-1)?.message===name,'Dialog text mismatch')
       assertion=true
     } else if (op==='axe') {
+      await settle(page)
       let source
       try { source=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8') }
       catch {
@@ -530,9 +585,14 @@ async function steps(x,opened,guard,ctl=control()) {
       verify(JSON.stringify(got)===JSON.stringify(want),'Tab order was '+got.join(', '))
       assertion=true
     } else if (op==='audit') {
+      await settle(page)
       const found=await page.evaluate(pageAudit)
       need(Object.hasOwn(found,by),'Audit one of '+Object.keys(labels).join(', '))
-      verify(!found[by].length,labels[by]+(found[by][0] ? ' · '+found[by][0] : ''))
+      if (by==='slop') {
+        if (found.slop.length) x.attach('slop-'+row.steps+'.json',found.slop)
+        verify(found.slop.length<3,labels.slop+' · '+found.slop.length+' signs: '+found.slop.map(s=>s.split(' · ')[0]).join(', '))
+        if (found.slop.length) x.queue('Design signs to consider',found.slop)
+      } else verify(!found[by].length,labels[by]+(found[by][0] ? ' · '+found[by][0] : ''))
       assertion=true
     } else if (op==='fault') {
       need(cfg.allowWrites,'Approve sandbox interactions')

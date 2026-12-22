@@ -658,10 +658,17 @@ test('security checks cover cross-site requests, sessions after sign-out and dep
   t.after(()=>{delete process.env.QA_FIXTURE_PASSWORD})
   const sec=(id,more)=>({driver:'security',id,role:'member',...more})
   const one=async tests=>{ const {origin,next}=await app(t); return run({...cfg,origin,roles:role,tests},next()) }
-  const r=await one([sec('csrfOpen',{checks:['csrf'],request:{path:'/api/transfer',body:{to:'x'}}}),sec('csrfSafe',{checks:['csrf'],request:{path:'/api/transfer-safe',body:{to:'x'}}}),
+  let r=await one([sec('csrfOpen',{checks:['csrf'],request:{path:'/api/transfer',body:{to:'x'}}}),sec('csrfSafe',{checks:['csrf'],request:{path:'/api/transfer-safe',body:{to:'x'}}}),
     sec('stays',{checks:['logout'],logout:{path:'/logout-noop'},protected:'/api/me'}),sec('ends',{checks:['logout'],logout:{path:'/logout'},protected:'/api/me'}),
     {driver:'security',id:'noLock',checks:['deps'],project:os.tmpdir()}])
-  assert.deepEqual(r.results.map(x=>x.state),['fail','pass','fail','pass','blocked'],JSON.stringify(r.results.map(x=>x.observed)))
+  // The fixture cookie is SameSite=Lax, so a browser would not send it with a cross-site POST. That is a note, not a failure.
+  assert.deepEqual(r.results.map(x=>x.state),['pass','pass','fail','pass','blocked'],JSON.stringify(r.results.map(x=>x.observed)))
+  assert.deepEqual(r.queue.filter(q=>q.reason.startsWith('Only the cookie')).map(q=>q.id),['csrfOpen'])
+  const none=structuredClone(role)
+  none.member.login.path='/login?samesite=none'
+  const {origin,next}=await app(t)
+  r=await run({...cfg,origin,roles:none,tests:[sec('csrfNone',{checks:['csrf'],request:{path:'/api/transfer',body:{to:'x'}}})]},next())
+  assert.equal(r.results[0].state,'fail',r.results[0].observed)
 })
 test('Chromium compares a visual baseline, follows a popup, reads the clipboard, records video and resumes an exploration',{skip:!real},async t=>{
   const {origin,dir,next}=await app(t)
@@ -714,4 +721,56 @@ test('the README shop fails on every planted defect, including phone overflow, a
   assert.equal(before.results.length,7)
   assert.equal(after.decision,'FIXES VERIFIED TWICE')
   assert.deepEqual(after.cases.map(c=>c.status),Array(7).fill('fixed'))
+})
+
+test('exploration survives a failing background request, visits each link once and samples long lists',{skip:!real},async t=>{
+  const {origin,next}=await app(t)
+  const dir=next(), explore={id:'busy',driver:'web',path:'/busy',explore:true,budget:8}
+  let r=await run({...cfg,origin,tests:[explore]},dir)
+  const routes=JSON.parse(fs.readFileSync(path.join(dir,'busy-screens.json'))).map(s=>s.route)
+  assert.deepEqual(routes.slice(0,3),['/busy','/busy/a','/busy/b'])
+  assert.equal(routes.filter(x=>x.startsWith('/busy/item/')).length,3)
+  assert.ok(!routes.some(x=>x.includes('#')) && !r.queue.some(q=>q.reason.startsWith('Replay blocked')))
+  assert.equal(r.results[0].state,'fail')
+  assert.deepEqual(r.queue.filter(q=>q.reason==='HTTP 404 on /api/none').map(q=>q.detail.screens),[6])
+  assert.ok(r.queue.some(q=>q.reason==='Similar pages were sampled' && q.detail.skipped===3))
+  assert.ok(!r.queue.some(q=>q.reason==='Text is cut off'))
+  r=await run({...cfg,origin,tests:[{...explore,expectErrors:[{path:'/api/none',status:404}]}]},next())
+  assert.equal(r.results[0].state,'explored')
+})
+
+test('Chromium names the signs of a generic AI design, leaves a plain page alone and only advises during exploration',{skip:!real},async t=>{
+  const {origin,next}=await app(t)
+  const dir=next()
+  const r=await run({...cfg,origin,tests:[web('slop','/slop',[['audit','slop']]),web('plain','/plain',[['audit','slop']]),web('names','/plain',[['audit','names'],['audit','overlap']]),
+    web('home','/',[['audit','slop']]),{id:'look',driver:'web',path:'/slop',explore:true,depth:0}]},dir)
+  assert.deepEqual(r.results.map(x=>x.state),['fail','pass','pass','pass','explored'],JSON.stringify(r.results.map(x=>x.observed)))
+  const signs=JSON.parse(fs.readFileSync(path.join(dir,'look-audit.json'))).find(a=>a.kind==='slop').items.map(s=>s.split(' · ')[0])
+  assert.deepEqual(signs,['Purple or blue-to-pink gradient','Gradient text','Coloured glow','Emoji used as an icon','Small tracked capitals','Badge above the headline',
+    'Three matching icon cards','Endless decorative motion','Hype words','Unsourced popularity claim'])
+  assert.equal(r.queue.filter(q=>q.reason==='Looks like a generic AI design').length,1)
+})
+
+test('compare passes a redesign only when everything that worked still works',async t=>{
+  const {origin,next}=await app(t)
+  const {compare}=require('../scripts/run.cjs')
+  const go=async(build,tests)=>{ const dir=next(); await run({...cfg,build,origin,tests},dir); return dir }
+  const flag={driver:'api',id:'flag',path:'/flag',fields:{ok:true}}, empty={driver:'api',id:'empty',path:'/latest',fields:{copies:0}}
+  const before=await go('look-1',[guest,flag,empty])
+  let r=compare(before,await go('look-2',[guest,flag,empty]),next())
+  assert.equal(r.decision,'NOTHING BROKE')
+  assert.deepEqual(r.cases.map(c=>c.status),['still passing','failing before and after','still passing'])
+  await fetch(origin+'/save',{method:'POST',body:JSON.stringify({title:'x'})})
+  r=compare(before,await go('look-2',[guest,flag,empty]),next())
+  assert.equal(r.decision,'REVIEW THE CHANGE')
+  assert.equal(r.cases[2].status,'broken')
+  assert.equal(compare(before,await go('look-2',[flag]),next()).cases[0].status,'missing')
+  assert.equal(compare(before,await go('look-2',[{...guest,status:200},flag]),next()).cases[0].status,'check changed')
+  assert.throws(()=>compare(before,before,next()),Blocked)
+})
+
+test('Chromium measures a page after its entrance animation, not during it',{skip:!real},async t=>{
+  const {origin,next}=await app(t)
+  const r=await run({...cfg,timeout:6000,origin,tests:[web('fade','/fade',[['axe']])]},next())
+  assert.equal(r.results[0].state,'pass',r.results[0].observed)
 })

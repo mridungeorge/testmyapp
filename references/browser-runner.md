@@ -110,7 +110,7 @@ Use these plan fields when the app needs them. Each is off until the plan sets i
 | ["drag","testid","card","done"] | Drags one element onto another. Both use the same selector type |
 | ["keys","Control+K"] | Presses a key or chord |
 | ["frame","/embed"] and ["frame","main"] | Sends the following steps into a same-origin iframe, by its src path, and back |
-| ["audit","names"] | Fails on a finding of that kind: names, placeholders, filler, overlap, targets or clipped |
+| ["audit","names"] | Fails on a finding of that kind: names, placeholders, filler, overlap, targets, clipped or slop. The slop audit fails on three or more signs of a generic AI design |
 | ["sourced","testid","revenue","/api/stats"] | Fails unless the visible value appears in a response from that path during the case |
 | ["axe"] | Runs the WCAG 2.2 A and AA rules of axe-core. Serious and critical findings fail. Needs axe-core installed |
 | ["tabOrder","equals","Email,Password,Sign in"] | Presses Tab and compares the names of the focused controls |
@@ -128,8 +128,10 @@ Every web case and exploration scans the pages, scripts and API responses it loa
 - The explorer tries every button outside a form that is not named like a write. Writes are aborted at the network layer, and a control that attempts one is queued as "Control sends a write". Views reached through client-side routing are recorded with their route.
 - Each screen is audited for controls without an accessible name, placeholder-only labels, placeholder or unfinished content, overlapping controls, small touch targets on narrow screens and clipped text. Frames and canvases are listed, because the DOM pass cannot see inside a third-party frame or a canvas.
 - A link that lands on an error page, a readable /.env or /.git/config, and a secret in client code each fail the exploration after it has finished the rest.
+- A failing background request, console error or page error is reported once with the number of screens it appeared on, and exploration goes on. Add --expect-error 503:/api/path for a service you have not connected.
+- Each address is followed once, before buttons and fields. Links to a section of the same page are skipped. Lists such as /orders/1, /orders/2 are sampled three times, and the rest are counted.
 - With forms set to validate (the --forms validate flag), each form is submitted empty and then with an invalid email. The explorer reports a form that tries to send either. It never submits valid data and never fills password or payment fields.
-- Flags after --sandbox: --path and --routes FILE (one path per line), --viewport WIDTHxHEIGHT, --engine, --depth, --budget, --forms, --hosted yes, --allow-origin and --stub-origin. The phone pass uses the Pixel 7 profile.
+- Flags after --sandbox: --path and --routes FILE (one path per line), --expect-error STATUS:/path, --viewport WIDTHxHEIGHT, --engine, --depth, --budget, --forms, --hosted yes, --allow-origin and --stub-origin. The phone pass uses the Pixel 7 profile.
 - `node "$RUN" draft discovery-01 draft-01` writes product.draft.json and plan.draft.json from an exploration. Both carry draft: true and TODO markers and are refused until a reviewer fills them. Set the build, confirm the sandbox, add allowWrites only if clicks are safe there, and turn each todo entry into a case with an expected result.
 
 ## Access, security, load and API depth
@@ -154,7 +156,7 @@ Every web case and exploration scans the pages, scripts and API responses it loa
 ```
 
 - **Sweep.** Opens each path signed in and then as an anonymous visitor. It fails when the anonymous visit lands on the same page with nearly the same text, shows a marker, or when an API route answers 2xx.
-- **Security checks.** headers looks for a Content-Security-Policy without inline scripts, nosniff, frame protection, a referrer policy and HSTS on https. cookies checks the role's session cookies for HttpOnly, Secure on https and an explicit SameSite=None. cors sends a foreign Origin. reflect sends a marker with markup in one query parameter. ratelimit posts wrong synthetic credentials and expects a 429 or 423. idor reads one role's object as another role. List a rule under skip to accept it. Findings carry an OWASP ASVS reference and are written to SARIF. These are passive checks on your own sandbox. They are not a penetration test.
+- **Security checks.** headers looks for a Content-Security-Policy without inline scripts, nosniff, frame protection, a referrer policy and HSTS on https. cookies checks the role's session cookies for HttpOnly, Secure on https and an explicit SameSite=None. cors sends a foreign Origin. reflect sends a marker with markup in one query parameter. ratelimit posts wrong synthetic credentials and expects a 429 or 423. It tries 30 times unless you set attempts (up to 100), so a higher limit is reported as not reached. idor reads one role's object as another role. List a rule under skip to accept it. Findings carry an OWASP ASVS reference and are written to SARIF. These are passive checks on your own sandbox. They are not a penetration test.
 - **API depth.** schema checks type, required, properties, items and enum. then runs follow-up requests in order and can use a value from the previous response with {{last.field}}. load sends up to 2000 GET requests to a loopback origin and reports the median, the 95th percentile and the error rate.
 
 ## Chat depth
@@ -163,6 +165,7 @@ Chat cases accept format "anthropic" (the reply is read from content.0.text) and
 
 ## Retests, host observations and reports
 
+- `node "$RUN" compare before-01 after-01 compare-01.json` checks a redesign or refactor. Both runs use the same plan on two builds. It fails if a case that passed before is now failing, missing or defined differently.
 - `node "$RUN" retest plan.json evidence-01 retest-01` reruns every failed, blocked or unverified case, and the cases named in their neighbours list, twice. The plan must name a new build. A case is fixed only when both runs pass. One pass is flaky. A case whose definition changed since the failing run is reported as contract changed until it carries a contractChangeReason.
 - A computer case writes a handoff file that states what to record. Save the observation and the screenshots in the run directory, then run `node "$RUN" ingest evidence-01`. It accepts an observation only with a verdict, the steps taken, a reviewer and a PNG taken after the handoff. Record the result in the ledger as a manual observation.
 - Every run writes report.html (self-contained, with screenshots), junit.xml, findings.sarif and manifest.json beside results.json. `node "$RUN" doctor` reports the runner, Playwright and axe-core versions and launches Chromium once.
@@ -182,7 +185,7 @@ Chat cases accept format "anthropic" (the reply is read from content.0.text) and
 
 ## Further security, chat and desktop checks
 
-- **Security.** csrf sends the role's session cookie with a foreign Origin to the request you name and expects a refusal. logout calls your sign-out route and then expects the old cookie to be refused on the protected path. It signs the role in again for later cases. deps runs npm audit in the project directory you name and fails on high or critical advisories in production dependencies. It needs a lockfile and network access.
+- **Security.** csrf sends the role's session cookie with a foreign Origin to the request you name and expects a refusal. If the server accepts it but the cookie is SameSite Lax or Strict, a browser would not have sent that cookie, so the result is a follow-up and not a failure. logout calls your sign-out route and then expects the old cookie to be refused on the protected path. It signs the role in again for later cases. deps runs npm audit in the project directory you name and fails on high or critical advisories in production dependencies. It needs a lockfile and network access.
 - **Chat.** request gives a custom body with {{messages}}, {{last}} and {{thread}} placeholders, and thread names the response field that carries a thread ID into the next turn. cancelAfterMs on a streamed turn aborts the reply and then requires a readback that proves nothing was changed. A hosted judge is set with judge.provider "anthropic", a model and keyEnv. It needs allowLiveModel, sends only the answer, the facts and the sources, uses temperature 0 and stops at judge.budget calls (default 20). It has been tested against a local double only, so confirm one verdict by hand before relying on it.
 - **Desktop.** The electron driver starts the app from its main file and runs the same steps against the first window. It needs allowDevice, the electron package and a display (xvfb-run on a server). Add "args":["--no-sandbox"] when running as root in a container. Other desktop frameworks still go through a computer case and the ingest command.
 - **Native walk.** An Appium exploration with walk set to a number taps that many safely named controls, records what appears and goes back.
