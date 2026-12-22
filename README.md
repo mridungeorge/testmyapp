@@ -6,6 +6,7 @@
   <a href="SKILL.md"><img src="https://img.shields.io/badge/SKILL.md-Claude_Code_%7C_Codex_%7C_ChatGPT-D97757?style=flat-square" alt="SKILL.md for Claude Code, Codex and ChatGPT"></a>
   <a href="references/hands-on.md"><img src="https://img.shields.io/badge/targets-web_%7C_native_%7C_API_%7C_CLI-4392F7?style=flat-square" alt="Web, native, API and CLI testing"></a>
   <a href="references/browser-runner.md"><img src="https://img.shields.io/badge/browser-Playwright-A376E9?style=flat-square" alt="Optional Playwright runner"></a>
+  <a href="https://github.com/mridungeorge/testmyapp/actions/workflows/qa.yml"><img src="https://github.com/mridungeorge/testmyapp/actions/workflows/qa.yml/badge.svg" alt="Latest runner verification"></a>
   <a href="docs/run/report.md"><img src="https://img.shields.io/badge/recorded_package_checks-8%2F8-11AE5B?style=flat-square" alt="Recorded local package run, eight checks passed"></a>
 </p>
 
@@ -36,6 +37,8 @@ Open a project in Claude Code and use `/test-my-app release fix` for local repai
 | [API and chat](scripts/run.cjs) | Check response fields, guest permissions, privacy markers, multi-turn replies, numeric facts and independent side effects | Local test endpoints, expected facts and approval for any live model calls |
 | [Appium and Maestro](scripts/device.cjs) | Collect native controls with Appium, tap, type and verify outcomes on Android or iOS. Appium also supports packaged Windows apps. | A named test device or app and installed drivers |
 | Computer use | The agent opens the intended screen, reviews layout, operates custom controls and checks the result | An active host session with permission to operate that screen |
+
+**[See Chromium run the demo on GitHub Actions](https://github.com/mridungeorge/testmyapp/actions/runs/50990033008/job/157418155972).** Open the local application and Chromium checks in the job log. The browser found two distinct screen states in four attempts, saved and reopened a draft, and checked a two-turn conversation. The negative test deliberately expected 13 units when the fixture returned 12. The runner caught the mismatch. All ten engine tests passed with zero skipped.
 
 ### Try it on the included app
 
@@ -268,7 +271,7 @@ The verifier refuses to reuse an output directory. The report helper exits with 
 | ZIP integrity and contents | 14 unique files, valid CRCs, 14 byte-for-byte source matches |
 | Guide links | All eight guides resolve from the skill entry point |
 | Standalone helpers | Python syntax trees match and JavaScript source text matches |
-| Browser runner | Node.js accepted the script syntax. Browser execution remains unverified in this run. |
+| Browser runner | The package check covers syntax. The [separate CI run](https://github.com/mridungeorge/testmyapp/actions/runs/50990033008) exercised Chromium. |
 | Command line | Initialisation succeeded. Initialising an existing file left its contents intact. |
 | Desktop, mobile, live AI and external services | Outside the scope of this package check |
 

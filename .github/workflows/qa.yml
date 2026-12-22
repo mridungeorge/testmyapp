@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Check package and decision rules
@@ -35,4 +35,6 @@ jobs:
       - name: Run local application and Chromium checks
         env:
           QA_REAL_BROWSER: '1'
-        run: node --test docs/test_engine.cjs
+        run: |
+          node --test docs/test_engine.cjs
+          node docs/demo.cjs "$RUNNER_TEMP/notes-browser" --browser
