@@ -40,7 +40,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ### Learned from real apps
 
-The runner was tried on two working apps, Cloudforge and Exilnk. It found a double click that created two designs and a button whose label was the same colour as its background. It also showed where the runner itself was wrong:
+The runner was tried on two working apps, Cloudforge and a private one. It found a double click that created two designs and a button whose label was the same colour as its background. It also showed where the runner itself was wrong:
 
 - One failed background request ended the whole exploration. It is now reported once and the exploration goes on. `--expect-error STATUS:/path` declares a service you have not connected.
 - The explorer followed the same navigation links from every page. Each address is now followed once, new addresses come first, and lists of similar pages are sampled.

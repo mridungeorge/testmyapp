@@ -40,8 +40,8 @@ Planted bugs prove little, so we ran it on two working apps by the same author.
 
 | App | What it found | Result |
 | --- | --- | --- |
-| [Cloudforge](https://github.com/mridungeorge/Cloudforge), whose own tests were all passing | A double click on “New design” created two designs | Fixed, retested, and 12 other checks still passed |
-| A private Next.js app with over 100 pages | A main button with its label in the same colour as its background | Fixed and measured again |
+| [Cloudforge](https://github.com/mridungeorge/Cloudforge), whose own tests were all passing | A double click on “New design” created two designs | [Fix proposed](https://github.com/mridungeorge/Cloudforge/pull/1), retested, and 12 other checks still passed |
+| A private Next.js app with over 100 pages | A main button with its label in the same colour as its background | Fix proposed and measured again |
 
 Those runs also exposed five places where this tool was wrong, including false alarms. They are fixed and listed in the [changelog](CHANGELOG.md).
 
