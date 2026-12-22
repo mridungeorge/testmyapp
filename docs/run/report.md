@@ -2,7 +2,7 @@
 
 Local release files and ledger CLI
 
-Build **9cb6c219aa1f72bb** · 2026-12-22 10:31 UTC
+Build **204a05c64664f456** · 2026-12-22 12:22 UTC
 
 Executed 8 of 8 planned cases on this build. 8 pass · 0 fail · 0 blocked · 0 flaky · 0 pending
 
@@ -53,7 +53,7 @@ Review evidence against the original product inventory.
 
 **Expected** Safe paths, no duplicates or CRC errors
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q01 · pass · 18 unique files, CRCs valid · output.txt line 3
+- 204a05c64664f456 · 20261222T122235Z-Q01 · pass · 18 unique files, CRCs valid · output.txt line 3
 
 ### Q02 · Release vs source
 
@@ -61,7 +61,7 @@ Review evidence against the original product inventory.
 
 **Expected** Every member matches the source tree
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q02 · pass · 18/18 byte-identical · output.txt line 4
+- 204a05c64664f456 · 20261222T122235Z-Q02 · pass · 18/18 byte-identical · output.txt line 4
 
 ### Q03 · Reference links
 
@@ -69,7 +69,7 @@ Review evidence against the original product inventory.
 
 **Expected** All local guides are linked from SKILL.md
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q03 · pass · 8/8 guides linked · output.txt line 5
+- 204a05c64664f456 · 20261222T122235Z-Q03 · pass · 8/8 guides linked · output.txt line 5
 
 ### Q04 · Standalone Python
 
@@ -77,7 +77,7 @@ Review evidence against the original product inventory.
 
 **Expected** Embedded Python parses to the same tree
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q04 · pass · Syntax trees match · output.txt line 6
+- 204a05c64664f456 · 20261222T122235Z-Q04 · pass · Syntax trees match · output.txt line 6
 
 ### Q05 · Standalone JS
 
@@ -85,7 +85,7 @@ Review evidence against the original product inventory.
 
 **Expected** Embedded JavaScript matches the runner
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q05 · pass · 8 sources match · output.txt line 7
+- 204a05c64664f456 · 20261222T122235Z-Q05 · pass · 8 sources match · output.txt line 7
 
 ### Q06 · Playwright syntax
 
@@ -93,7 +93,7 @@ Review evidence against the original product inventory.
 
 **Expected** Node accepts the browser script
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q06 · pass · 8 syntax checks passed · output.txt line 8
+- 204a05c64664f456 · 20261222T122235Z-Q06 · pass · 8 syntax checks passed · output.txt line 8
 
 ### Q07 · First run
 
@@ -101,7 +101,7 @@ Review evidence against the original product inventory.
 
 **Expected** Init creates an empty ledger
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q07 · pass · New ledger, exit 0 · output.txt line 9
+- 204a05c64664f456 · 20261222T122235Z-Q07 · pass · New ledger, exit 0 · output.txt line 9
 
 ### Q08 · Overwrite guard
 
@@ -109,6 +109,6 @@ Review evidence against the original product inventory.
 
 **Expected** Init refuses to replace existing data with exit 2
 
-- 9cb6c219aa1f72bb · 20261222T103111Z-Q08 · pass · File unchanged, exit 2 · output.txt line 10
+- 204a05c64664f456 · 20261222T122235Z-Q08 · pass · File unchanged, exit 2 · output.txt line 10
 
 This checks recorded outcomes only. Verify evidence, missing surfaces and exclusions independently.

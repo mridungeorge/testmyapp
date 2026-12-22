@@ -23,6 +23,7 @@ Accept the user's natural wording or these options. Default to a full audit. Com
 - **smoke** checks startup, one core path, a critical failure and recovery, and any changed high-risk interaction. Limit the decision to this sample.
 - **full** covers the declared product inventory across all applicable layers. **release** adds a clean candidate build, operational checks and a scoped launch decision.
 - **changed** follows the diff through callers, shared components, storage and dependent screens. Include a baseline smoke test. **retest** reproduces earlier failures and affected neighbours. Retain original expectations.
+- **unslop** measures the signs of a generic AI design on each main screen and proposes a direction. With fix, it repairs the look and then proves with the compare command that every journey which passed before still passes. Follow the repair section in [product quality](references/product-quality.md).
 - **fix** enables local repairs and durable tests. A request to test or review alone does not grant permission to edit product code.
 
 Read [execution strategy](references/strategy.md) for every substantive run. Identify the host and actual tools before assigning work. For Claude, follow its section on the Code tab, local skills and subagents. Resolve resources relative to this SKILL.md.

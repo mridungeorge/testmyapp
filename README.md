@@ -34,6 +34,17 @@ An app can say “Order placed” when the order was never saved. Test My App cl
 
 This is the [demo shop](docs/shop.cjs) in this repository. It has seven planted bugs, and each one looks fine at a glance. The screenshots and results come from a real run, paced for reading. Exploring alone found four of them. The other three needed a plan that said what should happen.
 
+### And on real apps
+
+Planted bugs prove little, so we ran it on two working apps by the same author.
+
+| App | What it found | Result |
+| --- | --- | --- |
+| [Cloudforge](https://github.com/mridungeorge/Cloudforge), whose own tests were all passing | A double click on “New design” created two designs | Fixed, retested, and 12 other checks still passed |
+| A private Next.js app with over 100 pages | A main button with its label in the same colour as its background | Fixed and measured again |
+
+Those runs also exposed five places where this tool was wrong, including false alarms. They are fixed and listed in the [changelog](CHANGELOG.md).
+
 ### Try the demo
 
 You need Node 22 or newer. Everything stays on your machine.
@@ -101,6 +112,7 @@ Check that the latest version appears exactly once.
 | `full` | Every screen, role and feature the agent can find. |
 | `retest` | An earlier bug, checked again along with its neighbours. |
 | `release` | A full run on a clean build, with a release decision. |
+| `unslop` | A check for a generic AI look, with a suggested direction. |
 
 Add `fix` to let the agent repair your code locally, as in `/test-my-app release fix`. Without it, your product code is left alone. It never deploys, spends real money or messages customers.
 
@@ -124,6 +136,7 @@ To use it in every project, unzip into `~/.claude/skills` or `~/.agents/skills`.
 - Fields and buttons with no name, and leftover placeholder content
 - Forms that send when empty or accept a bad email address
 - A save or delete that nothing has confirmed
+- Ten signs of a generic AI look, as advice
 
 **When the plan asks for it:**
 
@@ -139,6 +152,16 @@ To use it in every project, unzip into `~/.claude/skills` or `~/.agents/skills`.
 
 The [runner guide](references/browser-runner.md) has a working example of each.
 
+## Fix a generic AI look
+
+```text
+/test-my-app unslop fix
+```
+
+The runner measures ten signs in the real browser, such as purple gradients, glows, emoji used as icons and matching card rows. The agent then suggests a direction that suits your product and waits for your yes. After the redesign, `compare` reruns every journey that worked before, so a prettier page can't quietly lose a working button.
+
+One or two signs are only advice, because plenty of good brands use a gradient. The approach was informed by [Hallmark](https://github.com/nutlope/hallmark) and by [Unslop](https://github.com/heydamir/unslop) from [Damir Sokolovsky](https://x.com/heydamir) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted). Both go much deeper on design, and this skill works alongside either one.
+
 ## Use the runner directly
 
 ```sh
@@ -147,6 +170,7 @@ node scripts/run.cjs explore http://127.0.0.1:3000 look-01 --sandbox --forms val
 node scripts/run.cjs draft look-01 draft-01
 node scripts/run.cjs run plan.json run-01
 node scripts/run.cjs retest plan.json run-01 retest-01
+node scripts/run.cjs compare run-01 run-02 compare.json
 ```
 
 `explore` always ends in HOLD or INCOMPLETE, because looking around isn't proof. `draft` turns what it saw into a starting plan, which won't run until someone fills in the expected results. Each command needs a new output folder.
@@ -156,14 +180,14 @@ node scripts/run.cjs retest plan.json run-01 retest-01
 ## Use it in CI
 
 ```yaml
-- uses: mridungeorge/testmyapp@main
+- uses: mridungeorge/testmyapp@v0.2.0
   with:
     plan: qa/plan.json
     output-dir: qa-run
     fail-on: incomplete
 ```
 
-The plan's `app` block can start your test build. The job fails on HOLD, and on INCOMPLETE unless `fail-on` is `hold`. The output folder holds the HTML report, JUnit and SARIF files. No release is tagged yet, so pin a commit if you need the action to stay the same.
+The plan's `app` block can start your test build. The job fails on HOLD, and on INCOMPLETE unless `fail-on` is `hold`. The output folder holds the HTML report, JUnit and SARIF files.
 
 ## What it does not prove
 

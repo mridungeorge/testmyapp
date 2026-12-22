@@ -48,14 +48,14 @@ async function security(x) {
     if (check==='ratelimit') {
       const l=item.login
       need(cfg.allowWrites && l && word(l.path) && l.body && typeof l.body==='object','The rate limit check needs approved writes and a login path and body')
-      const attempts=x.bound(item.attempts ?? 10,3,50)
+      const attempts=x.bound(item.attempts ?? 30,3,100)
       let limited=false
       for (let i=0;i<attempts && !limited;i++) {
         const r=await get(l.path,{'content-type':'application/json'},{method:'POST',body:JSON.stringify(l.body)})
         limited=[423,429].includes(r.status)
         await r.arrayBuffer().catch(()=>{})
       }
-      if (!limited) add(check,'login-rate-limit',attempts+' failed sign-ins in a row were all accepted for processing','V2.2.1')
+      if (!limited) add(check,'login-rate-limit','No limit was reached within '+attempts+' failed sign-ins. Raise attempts if the app allows more','V2.2.1')
     }
     if (check==='idor') {
       const o=item.object
@@ -71,7 +71,12 @@ async function security(x) {
       need(cfg.allowWrites && item.role && q && word(q.path),'The csrf check needs approved writes, a role and a request path')
       const r=await get(q.path,{cookie:await x.cookie(item.role),origin:'https://qa-foreign-origin.invalid','content-type':'application/json'},
         {method:q.method || 'POST',body:JSON.stringify(q.body || {})})
-      if (r.status<400) add(check,'cross-site-request','A request from another site with the session cookie was accepted','V4.2.2')
+      if (r.status<400) {
+        // This request carries the cookie by hand. A real browser sends it cross-site only when it is SameSite=None.
+        const sent=(await x.state(item.role)).cookies.some(c=>c.sameSite==='None')
+        if (sent) add(check,'cross-site-request','A request from another site with the session cookie was accepted','V4.2.2')
+        else if (!skip.has('cross-site-request')) queue('Only the cookie setting stops cross-site requests. The server does not check the Origin',{path:q.path,asvs:'V4.2.2'})
+      }
     }
     if (check==='logout') {
       need(cfg.allowWrites && item.role && item.logout && word(item.logout.path) && word(item.protected),'The logout check needs approved writes, a role, a logout path and a protected path')
