@@ -1,0 +1,19 @@
+# Local QA evidence and browser state
+.qa/
+qa-runs/
+test-results/
+playwright-report/
+playwright/.auth/
+storageState.json
+*.har
+*.trace
+.env
+.env.*
+!.env.example
+
+# Local dependencies
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
