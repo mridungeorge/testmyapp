@@ -1,5 +1,5 @@
-dist/test-my-app.zip   96,019 bytes
-SHA-256   2dcd65bf5ec7a94eb085c632a91eddea11136e1140d0bb5e470509f3f4613017
+dist/test-my-app.zip   96,105 bytes
+SHA-256   2c4538e4e03967ef545f47534f9fc441cdf0fb2f719ddd8c4d0d80901bc85b86
 PASS    Q01  ZIP integrity        18 unique files, CRCs valid
 PASS    Q02  Release vs source    18/18 byte-identical
 PASS    Q03  Reference links      8/8 guides linked

@@ -58,8 +58,10 @@ async function stateFor(x,name) {
   if (!x.sessions.has(name)) {
     let browser
     try {
-      try { browser=await playwright().chromium.launch({headless:true,timeout:x.cfg.timeout}) }
-      catch { throw new x.Blocked('Install Playwright and Chromium to sign in the test role') }
+      // Sign in with the engine the run uses, so a Firefox or WebKit run does not need Chromium as well.
+      const engine=x.item.engine ?? process.env.QA_ENGINE ?? 'chromium'
+      try { browser=await playwright()[engine].launch({headless:true,timeout:x.cfg.timeout}) }
+      catch { throw new x.Blocked('Install Playwright and the '+engine+' browser to sign in the test role') }
       await session({...x,item:{id:x.item.id,role:name}},browser)
     } finally { if(browser) await browser.close() }
   }
