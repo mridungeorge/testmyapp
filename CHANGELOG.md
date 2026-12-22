@@ -38,6 +38,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Chat: custom request shapes, thread IDs, cancelling a stream and a hosted judge.
 - An Electron driver, a one-level native walk, and an experimental workflow for an Android emulator and Electron.
 
+### Fixed
+
+- The `fits` step and the explorer missed sideways scrolling on phone device profiles, because the emulated window grows to fit the content. Both now compare against the layout width.
+
+### Documentation
+
+- A demo shop with seven planted defects (`docs/shop-demo.cjs`), a shorter README, and animations drawn from its real output (`docs/media/`).
+
 ### Not built or not proven
 
 - Tauri and other non-Electron desktop frameworks. Use a computer case and `ingest`.

@@ -335,7 +335,7 @@ async function explore(x,browser) {
           canvases:[...document.querySelectorAll('canvas')].filter(c=>c.width>100 && c.height>50).length,
           title:document.querySelector('h1,[role=heading]')?.textContent?.trim().slice(0,80),
           headings:[...document.querySelectorAll('h1,h2,h3,[role=heading]')].map(h=>h.textContent.trim().slice(0,60)).slice(0,12).join(' | '),
-          overflow:document.documentElement.scrollWidth>innerWidth+1,
+          overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,
           dialogs:document.querySelectorAll('dialog[open],[role=dialog]').length}))
         const key=JSON.stringify([state,list])
         if (seen.has(key)) { queue('Repeated or unchanged state. Check intent',actions.map(c=>c.label));return }
@@ -601,7 +601,7 @@ async function steps(x,opened,guard,ctl=control()) {
       verify(r && r.ok(),'Reload failed')
     } else if (op==='capture') await shot(x,page,'step'+row.steps)
     else if (op==='fits') {
-      verify(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow')
+      verify(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'Horizontal overflow')
       assertion=true
     } else {
       need(word(name) && word(by),'Missing control name')
