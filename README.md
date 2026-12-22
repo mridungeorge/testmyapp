@@ -1,77 +1,233 @@
+<div align="center">
+  <img src="assets/banner.png" alt="Test My App. Find the bug. Verify the fix. The local package check passed eight of eight cases." width="100%">
+</div>
+
+<p align="center">
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/SKILL.md-Claude_Code_%7C_Codex_%7C_ChatGPT-D97757?style=flat-square" alt="SKILL.md for Claude Code, Codex and ChatGPT"></a>
+  <a href="references/hands-on.md"><img src="https://img.shields.io/badge/targets-web_%7C_native_%7C_API_%7C_CLI-4392F7?style=flat-square" alt="Web, native, API and CLI testing"></a>
+  <a href="references/browser-runner.md"><img src="https://img.shields.io/badge/browser-Playwright-A376E9?style=flat-square" alt="Optional Playwright runner"></a>
+  <a href="docs/run/report.md"><img src="https://img.shields.io/badge/recorded_package_checks-8%2F8-11AE5B?style=flat-square" alt="Recorded local package run, eight checks passed"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip"><strong>Download Claude ZIP</strong></a> &nbsp; · &nbsp;
+  <a href="dist/standalone/SKILL.md">Standalone Markdown</a> &nbsp; · &nbsp;
+  <a href="#install">Install</a> &nbsp; · &nbsp;
+  <a href="#your-first-run">First run</a> &nbsp; · &nbsp;
+  <a href="docs/run/report.md">Open a real report</a>
+</p>
+
 # Test My App
 
-An app-testing skill for Claude Code, ChatGPT and Codex. It maps user journeys, exercises the running product, and reports what passed, failed or couldn't be tested. Ask it to fix a bug and it checks the repair twice on the final build.
+**Give your coding agent a running app and a user goal. Test My App guides it through the workflow, checks the result, and turns failures into reproducible tests. With your permission, it repairs the code locally and verifies each fix twice.**
 
-[Download the Claude ZIP](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) · [Standalone Markdown](dist/standalone/SKILL.md) · [Read the skill](SKILL.md)
+A checkout can show “Order placed” even when the order never reaches the dashboard. A convincing test opens the dashboard as the right user, finds the matching order, checks the total and confirms that retrying didn't create a second order. That final check is the difference between a successful click and a working feature.
 
-![Illustrated QA run. Adding Hat twice creates a duplicate. After the fix, two fresh runs each save one hat.](assets/qa-demo.gif)
+The skill works across projects. It uses the test tools already available, records missing access and keeps a list of every discovered screen, command and integration that still needs evidence.
 
-*Example from a packing-list app.* Both attempts said “Saved”. Reopening the list revealed the duplicate.
+## See a real run
 
-## Get started
+The first draft of this guide had an installation bug. On a clean project, `unzip` couldn't create `.claude/skills` because its parent directory didn't exist. Adding `mkdir -p .claude/skills` fixed it. We retried in **two fresh directories**. Both installs matched all 11 source files, and the installed CLI created a new case ledger each time.
 
-### Claude Code
+<div align="center">
+  <a href="docs/run/install.txt"><img src="assets/qa-demo.gif" alt="An install fails with exit 2. Creating the missing directory fixes it. Two clean installs match 11 files each and the package passes eight local checks." width="880"></a>
+  <br>
+  <sub>Replay of captured terminal output, paced for reading. Repeated extraction lines are folded.</sub>
+  <br>
+  <sub><a href="docs/run/install.txt">Install transcripts</a> · <a href="docs/run/output.txt">Package checks</a> · <a href="docs/run/cases.json">Case data</a> · <a href="docs/run/report.md">Release report</a></sub>
+</div>
 
-From your project root, install the skill for this project. If the destination already exists, review it before updating.
+The final screen shows [eight local checks](#reproduce-the-recorded-run) on this repository. The overwrite check expects exit code `2` because the CLI must refuse to overwrite an existing file. It verifies that the bytes stayed unchanged. The browser check covers JavaScript syntax only.
+
+## Install
+
+Choose one installation method for your environment. The [upload ZIP](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) contains the skill folder, eight guides and both helpers. GitHub's **Code → Download ZIP** contains the entire repository, including documentation and the recorded run.
+
+### Claude Code and Codex
+
+Download [test-my-app.zip](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip). Extract the single `test-my-app` folder into **one** of the following locations. The folder should contain `SKILL.md`, `references/` and `scripts/` directly.
+
+| Host | Per project | All local projects | Invoke with |
+| --- | --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/test-my-app/` | `~/.claude/skills/test-my-app/` | `/test-my-app` |
+| [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/test-my-app/` | `~/.agents/skills/test-my-app/` | `$test-my-app` |
+
+For a fresh Claude Code installation from the terminal, run the following from your app's root. Change `.claude` to `.agents` for Codex. If you already have a copy, review it before updating.
 
 ```sh
-git clone --depth 1 https://github.com/mridungeorge/testmyapp.git .claude/skills/test-my-app
+curl -fL https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip -o test-my-app.zip
+mkdir -p .claude/skills
+unzip -n test-my-app.zip -d .claude/skills
 ```
 
-For all your local projects, use `~/.claude/skills/test-my-app` as the destination instead. Open Claude Code in the app you want to test and run the preflight check.
+### Claude app and ChatGPT
+
+| Environment | Setup | Start here |
+| --- | --- | --- |
+| Claude app | Upload the [packaged skill](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) through [Plugins](https://claude.ai/plugins) → Add → Upload plugin. In the older interface use Customize → Skills. | Enable the skill and open your test project. |
+| ChatGPT | Select the installed skill or attach [the self-contained Markdown file](dist/standalone/SKILL.md) in a session with project access. | Ask it to use Test My App and run preflight. |
+
+**For desktop testing**, open the project in a session that can reach the running app. Check the selected browser, permissions and test account. For Windows and WSL, verify that the browser can reach the same local URL as the app server. Uploading source code alone gives the agent no control over your machine.
+
+## Your first run
+
+**1. Check access.** Start with a disposable database, test identities and sandbox services. Ask the agent to identify the build, available runners, reachable clients and missing permissions.
 
 ```text
 /test-my-app preflight
 ```
 
-Check that the app is connected to test services and that the required browser, emulator or device is available. Then choose a run.
+**2. Audit the app.** Start with a user outcome you can verify. The default audit leaves your product code untouched.
 
-| Request | What happens |
+```text
+/test-my-app full
+
+Start with a new user. Create a draft, edit it, close the app and reopen it.
+Check that the latest version appears exactly once. Repeat with a failed
+save and retry. Show which screens, roles and devices you actually tested.
+```
+
+**3. Repair confirmed defects.** Use this when you want the agent to edit your local project, add regression tests and assess a release candidate.
+
+```text
+/test-my-app release fix
+
+Reproduce each confirmed failure before editing. Preserve the original
+assertions. Run the affected workflows twice on the final build and check
+neighbouring features. Give me the report and unresolved blockers.
+```
+
+The slash commands above are Claude Code examples. In other hosts, request the same run in ordinary language.
+
+| When you need… | Ask for | What the agent checks |
+| --- | --- | --- |
+| A quick check after a change | `smoke` | Startup, one core task, a failure and recovery |
+| A review of a patch | `changed` | Affected callers, shared components, storage and nearby screens |
+| A whole-app audit | `full` | Discovered features, roles, states, platforms and integrations |
+| A second look at a bug | `retest` | Original reproduction, previous evidence and adjacent behaviour |
+| A release decision | `release` | A clean candidate build, operational risks and unresolved gaps |
+
+Add **`fix`** to authorise local repairs. The skill leaves deployment, real transactions and customer communications outside the run.
+
+## How the QA team works
+
+The lead assigns separate roles when the host supports subagents. A single agent can also run these passes in sequence. One agent controls each desktop session, and only the designated fixer edits product code.
+
+| Stage | Owner | Evidence to collect | When to move on |
+| --- | --- | --- | --- |
+| 01 · Map | Product analyst | Promises, screens, roles, commands and integrations | Each discovered surface has case IDs or an explicit gap |
+| 02 · Test | Journey tester | Actual actions, inputs and persisted results | The visible result agrees with an independent check |
+| 03 · Reproduce | Design and engineering reviewers | Minimal steps, user impact, screenshots or redacted logs | The issue is classified as a defect, a test problem, a blocker or a suggestion |
+| 04 · Fix | Local implementer | Failing regression, targeted change and affected files | The original expectation still holds and the user authorised edits |
+| 05 · Retest | Verifier | Two clean runs on the final build, unique run IDs, separate evidence and the resolution | Each repaired case meets the original expectation |
+| 06 · Report | QA lead | Case history, remaining risks and actionable work orders | The decision reflects open issues and missing coverage |
+
+```mermaid
+flowchart TD
+  A["Map a user journey"] --> B["Run it on the target build"]
+  B --> C{"Can we verify the result?"}
+  C -->|Missing access| D["Record the blocker and resume step"]
+  C -->|Yes| E{"Did the outcome match?"}
+  E -->|Yes| F["Save evidence"]
+  E -->|No| G["Reproduce and isolate the cause"]
+  G -->|Audit only| H["Write a repair brief"]
+  G -->|Fix authorised| I["Repair and add a regression test"]
+  I --> J{"Two clean retests?"}
+  J -->|No| G
+  J -->|Yes| F
+  D --> K["Review coverage and release risk"]
+  H --> K
+  F --> K
+```
+
+If a fix stalls, the agent records the remaining cause and next experiment. It continues independent checks. A blocked phone test stays open even if the narrow browser layout passes.
+
+## What the agent looks for
+
+| Area | A useful check | Evidence |
+| --- | --- | --- |
+| Product gaps | Follow each advertised feature through to completion. Look inside settings, menus, dialogs and role-specific screens. | A promise linked to its working path or a missing step |
+| Design and AI-generated filler | Change a known input behind a chart. Try the main action on an empty screen. Check whether sample content looks like live data. | The exact state, what misled the user and a smaller, clearer alternative |
+| Accessibility | Complete a task using the keyboard, dismiss a modal and follow focus back to its opener. | Focus order, visible labels, errors and any untested assistive technology |
+| Mobile and desktop | Deny a permission, rotate or resize, background the app, then return. | Actual device or emulator, OS, app build and restored state |
+| Data and APIs | Compare the dashboard, detail view and export against an independently calculated total. | Matching IDs, rounding, units, row counts and dates |
+| Access and privacy | Use assigned sandbox roles and review server-side permission tests, cached records and log redaction. | Allowed operations, policy tests and remaining review gaps |
+| AI and voice | Give the assistant an ambiguous request, cancel an action and check whether anything changed. | Expected tool arguments, actual side effects, grounded answers and model costs |
+| Reliability | Interrupt a save, retry, reopen the record and compare counts. | No lost work, duplicate writes or false success |
+| Release operations | Restore a synthetic backup into a disposable store and open it through the app. | Record counts, recovery time and unresolved dependencies |
+
+## Read the release decision
+
+The agent records the scope, build, case IDs, expected results and observed evidence in a [coverage ledger](references/ledger.md). The [Python helper](scripts/qa.py) checks those records. The reviewer still has to look for omitted features and misleading evidence.
+
+| Decision | What it means | Next step |
+| --- | --- | --- |
+| **HOLD** | An unresolved P0 or P1 issue remains, or a critical case failed or proved unstable. | Reproduce the blocker and verify the repair. |
+| **INCOMPLETE** | An area, target or case has missing coverage, blocked access or unresolved instability. | Restore access or run the missing checks. |
+| **REVIEW** | Lower-priority failures remain after the higher-risk checks. | Decide whether each limitation is acceptable. |
+| **PASS FOR PLANNED SCOPE** | All recorded cases passed for the stated build and scope. | Review exclusions before making a release decision. |
+
+A change of build invalidates old passes. For a previously failing case, a single green retry still counts as unstable. A reviewer can recommend a stricter decision when the ledger misses a material risk.
+
+## Reproduce the recorded run
+
+To repeat the final screen, use Python 3.9+ and Node.js from a clean checkout. These checks run locally with no package installation, browser, model API key or network request.
+
+```sh
+git clone --depth 1 -c core.autocrlf=false https://github.com/mridungeorge/testmyapp.git
+cd testmyapp
+python3 docs/verify.py
+```
+
+On Windows, use `py -3` in place of `python3`. To save your own evidence, choose a new output directory.
+
+```sh
+python3 docs/verify.py --out .qa/my-run
+python3 scripts/qa.py check .qa/my-run/cases.json
+```
+
+The verifier refuses to reuse an output directory. The report helper exits with `0` for a pass, `1` for a decision needing attention and `2` for an input error. Keep private app evidence out of source control.
+
+| Published evidence | What you can inspect |
 | --- | --- |
-| `/test-my-app smoke` | Check startup, the main task and recovery from an error. |
-| `/test-my-app full` | Audit the discovered features without editing product code. |
-| `/test-my-app changed` | Follow the impact of recent changes into adjacent workflows. |
-| `/test-my-app retest` | Replay previous failures against the current build. |
-| `/test-my-app release fix` | Check the release candidate, repair confirmed issues locally, add regression tests and verify the fixes. |
+| [Install transcripts](docs/run/install.txt) | The failed extraction and both fresh project installs using the local release ZIP |
+| [Verification code](docs/verify.py) | The eight checks and the commands they actually execute |
+| [Terminal output](docs/run/output.txt) | Package size, full SHA-256 digest and individual results shown in the GIF |
+| [Case ledger](docs/run/cases.json) | Recorded build, case definitions, run IDs, observations and exclusions |
+| [Generated report](docs/run/report.md) | The decision, coverage table and history for the recorded run |
 
-### Claude app
+### What this run established
 
-Download [the upload package](https://github.com/mridungeorge/testmyapp/raw/refs/heads/main/dist/test-my-app.zip) and leave it zipped. In [Claude Plugins](https://claude.ai/plugins), choose **Add → Upload plugin**. If your sidebar shows **Customize**, use **Skills → Create skill → Upload a skill**. Enable the skill and give Claude access to the project or a test build.
-
-### ChatGPT and Codex
-
-Use the [standalone file](dist/standalone/SKILL.md) in a session with project access, or install the skill folder in your supported skills directory. Try this request.
-
-> Use Test My App to check checkout on desktop and mobile with sandbox payments. Verify the order survives a reload and appears exactly once. Report any unavailable devices and give me a regression test for each confirmed bug.
-
-## What gets tested
-
-| Area | Example |
+| Check | Recorded result |
 | --- | --- |
-| [Product coverage](references/coverage.md) | Compare product promises, visible controls, routes and existing tests. Flag missing workflows. |
-| [Browser, desktop and mobile](references/hands-on.md) | Complete a task as a user, interrupt it, retry and check the final state. |
-| [Design and accessibility](references/product-quality.md) | Check keyboard navigation, narrow screens, generic AI copy, fake metrics and dead controls. |
-| [Engineering and AI](references/engineering.md) | Reconcile totals, review permissions, test error recovery and verify that an AI action actually happened. |
-| [Release readiness](references/strategy.md) | Review billing, restore a synthetic backup, check monitoring and inspect tests for false positives. |
+| ZIP integrity and contents | 11 unique files, valid CRCs, 11 byte-for-byte source matches |
+| Guide links | All eight guides resolve from the skill entry point |
+| Standalone helpers | Python syntax trees match and JavaScript source text matches |
+| Browser runner | Node.js accepted the script syntax. Browser execution remains unverified in this run. |
+| Command line | Initialisation succeeded. Initialising an existing file left its contents intact. |
+| Desktop, mobile, live AI and external services | Outside the scope of this package check |
 
-Where supported, the agent separates discovery, testing, fixes and verification across specialists. Otherwise it runs those passes sequentially. A single owner controls edits and desktop interaction.
+## Run against a real app
 
-## Understand the result
+Use the project's existing test suite first. The optional [Playwright adapter](scripts/journeys.spec.cjs) is for isolated local web apps with same-origin assets. It requires a compatible Playwright Test installation and browser. Follow the [runner guide](references/browser-runner.md) to create a journey plan from the app's actual controls. Use the project's own harness for signed-in, multi-origin, offline or real-time flows.
 
-The [coverage ledger](references/ledger.md) connects each discovered feature to cases, expected outcomes and evidence. An untested screen stays visible as a gap. Previously failed cases need two clean attempts with distinct evidence and a documented resolution.
+The agent needs an authorised browser for web interaction, an emulator or device for native behaviour, and test accounts for role-specific workflows. A successful package check provides no assurance about a separate app's security, accessibility or release readiness.
 
-| Decision | Meaning |
+## Field guides
+
+| Guide | Use it to… |
 | --- | --- |
-| **HOLD** | A serious issue or unstable critical workflow remains. |
-| **INCOMPLETE** | Coverage, access or verification is missing. |
-| **REVIEW** | Noncritical failures need a decision. |
-| **PASS FOR PLANNED SCOPE** | The recorded checks passed for the declared build and scope. |
+| [Execution strategy](references/strategy.md) | Choose the right test layer, divide work and detect false passes |
+| [Coverage](references/coverage.md) | Turn product claims and user roles into cases |
+| [Hands-on testing](references/hands-on.md) | Exercise browsers, native apps, CLIs and APIs |
+| [Product quality](references/product-quality.md) | Review interface design, accessibility and AI-generated filler |
+| [Engineering](references/engineering.md) | Check data integrity, privacy, reliability, AI and voice |
+| [Browser runner](references/browser-runner.md) | Define repeatable local web journeys |
+| [Ledger](references/ledger.md) | Record evidence and interpret release decisions |
+| [Research and sources](references/sources.md) | Find the standards, documentation and community reports behind the checks |
 
-## Tools and boundaries
-
-- The agent uses the project's existing test suite first. The optional [Playwright runner](references/browser-runner.md) needs Node.js, Playwright Test and a browser. It targets isolated, same-origin local web apps.
-- The [report helper](scripts/qa.py) uses Python 3.9+ with no extra packages. It checks recorded results. The agent runs the tests and evaluates the evidence.
-- Use disposable data, test identities and sandbox services. The skill gives no new permissions and does not deploy. Desktop control, live models and physical devices require separate access.
-- Web emulation tests a layout. Native behaviour needs a device or emulator. A passing run covers only the documented scope and provides no security certification.
-
-[Research and testing references](references/sources.md)
+<p align="center">
+  <a href="https://github.com/mridungeorge/mobile-app-kit">Mobile App Kit</a> &nbsp; · &nbsp;
+  <a href="https://github.com/mridungeorge/testmyapp/issues">Report an issue</a> &nbsp; · &nbsp;
+  <a href="#test-my-app">Back to top</a>
+</p>
